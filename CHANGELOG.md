@@ -1,6 +1,6 @@
 # Changelog
 
-## 6.2.0 (candidate)
+## 6.2.0 (2026-12-04)
 
 - Keep only the 10 newest repair backups. Older backups are removed after a successful repair or restore; the backups that operation used are always kept, and a backup folder with unexpected content is never removed.
 - After repairing or restoring only automations, scripts or scenes, the card offers a Reload button for them instead of asking you to restart Home Assistant. Changes to `configuration.yaml` or packages still ask for a restart.
