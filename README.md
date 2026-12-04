@@ -142,6 +142,9 @@ the integration's own route, it updates only the `v` cache parameter while
 preserving the resource ID and type; it does not claim or remove that entry.
 Custom URLs and existing HACS card resources are left unchanged. When a HACS
 copy is present, it takes precedence and the old stock URL is not updated.
+While such a copy replaces the bundled card, Settings → Repairs shows an entry
+with the resource URL to remove; it disappears after the resource is removed and
+the integration is reloaded or Home Assistant restarts.
 YAML resources are not changed; YAML-mode dashboards use Home Assistant's
 frontend registration. Reload the browser after an upgrade. No manual resource
 entry is required.

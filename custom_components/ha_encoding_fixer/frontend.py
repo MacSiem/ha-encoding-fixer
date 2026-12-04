@@ -12,12 +12,14 @@ from typing import Any
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
 from .const import (
     CARD_ELEMENT,
     CARD_FILENAME,
     CARD_URL,
+    DOMAIN,
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL_PATH,
@@ -31,6 +33,7 @@ DATA_STATIC = "ha_encoding_fixer_static_registered"
 DATA_EXTRA_URL = "ha_encoding_fixer_extra_url"
 DATA_OWNERSHIP = "ha_encoding_fixer_frontend_ownership"
 OWNERSHIP_KEY = "ha_encoding_fixer.frontend"
+LEGACY_CARD_ISSUE = "legacy_card_resource"
 
 
 class _ResourceOwnership:
@@ -99,6 +102,30 @@ async def _delete_owned(
         await resources.async_delete_item(record["id"])
     await state.save(remaining)
     owned[:] = remaining
+
+
+def _update_legacy_card_issue(hass: HomeAssistant, foreign: list[dict[str, Any]]) -> None:
+    """Raise a Repairs entry while another card copy replaces the bundled one.
+
+    Resources on the integration's own stock path load the bundled file and
+    are not reported; any other copy (for example a HACS dashboard download)
+    wins over the bundled card on dashboards.
+    """
+    other = [item.get("url", "").split("?", 1)[0] for item in foreign
+             if item.get("url", "").split("?", 1)[0] != CARD_URL]
+    if not other:
+        ir.async_delete_issue(hass, DOMAIN, LEGACY_CARD_ISSUE)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        LEGACY_CARD_ISSUE,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=LEGACY_CARD_ISSUE,
+        translation_placeholders={"url": other[0], "bundled": CARD_URL},
+    )
 
 
 def versioned_card_url() -> str:
@@ -181,6 +208,7 @@ async def async_register_card(hass: HomeAssistant) -> str:
             items = list(resources.async_items())
             foreign = [item for item in items if item.get("id") not in owned_ids
                        and _is_foreign_copy(item.get("url", ""))]
+            _update_legacy_card_issue(hass, foreign)
             if foreign:
                 for record in list(owned):
                     await _delete_owned(state, resources, owned, record)
@@ -258,6 +286,7 @@ async def async_register_card(hass: HomeAssistant) -> str:
 
 async def async_unregister_card(hass: HomeAssistant) -> None:
     """Remove only this integration's resource or YAML fallback."""
+    ir.async_delete_issue(hass, DOMAIN, LEGACY_CARD_ISSUE)
     if url := hass.data.pop(DATA_EXTRA_URL, None):
         try:
             frontend.remove_extra_js_url(hass, url)
