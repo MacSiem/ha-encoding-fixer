@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.2.0 (candidate)
+
+- Keep only the 10 newest repair backups. Older backups are removed after a successful repair or restore; the backups that operation used are always kept, and a backup folder with unexpected content is never removed.
+- After repairing or restoring only automations, scripts or scenes, the card offers a Reload button for them instead of asking you to restart Home Assistant. Changes to `configuration.yaml` or packages still ask for a restart.
+- If an older copy of the card (for example a HACS dashboard download) is loaded on your dashboards instead of the card that comes with the integration, Settings → Repairs now tells you which resource to remove.
+- On a phone, the Encoding Fixer sidebar page has a menu button to open the Home Assistant sidebar.
+- The browser can now keep the current card version in its cache, so the page loads faster. Older or unversioned card addresses are always checked again.
+- More than 2000 findings no longer block the preview: the first 2000 are offered with the total count. Apply them, then create a new preview for the rest.
+- Warning and success messages are easier to read, and on a phone the findings list has its own scroll area.
+
 ## 6.1.0 (Unreleased)
 
 - Refresh the cache version of legacy stock dashboard resources on upgrade so the current card loads after a browser reload. For release rollback, restore a full pre-upgrade configuration and component snapshot with Home Assistant stopped.
