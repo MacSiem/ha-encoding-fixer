@@ -33,6 +33,27 @@ MAX_OPERATIONS = 256
 MAX_CHANGES = 2_000
 ENTITY_TARGET_ID = "entity_registry"
 ALL_TARGET_IDS = (*scanner.DEFAULT_TARGET_IDS, ENTITY_TARGET_ID)
+# Targets whose changes Home Assistant can apply with a reload service.
+RELOADABLE_TARGETS = {
+    "automations": "automation",
+    "scripts": "script",
+    "scenes": "scene",
+}
+
+
+def _file_target_id(relative_path: str) -> str:
+    return "packages" if relative_path.startswith("packages/") else Path(relative_path).stem
+
+
+def _activation_advice(file_target_ids: list[str]) -> dict[str, Any]:
+    """Recommend reload services when they cover every changed file."""
+    targets = set(file_target_ids)
+    if targets and targets <= RELOADABLE_TARGETS.keys():
+        return {
+            "restart_recommended": False,
+            "reload_domains": sorted(RELOADABLE_TARGETS[item] for item in targets),
+        }
+    return {"restart_recommended": bool(targets), "reload_domains": []}
 
 
 def _requires_active(method):
@@ -509,7 +530,9 @@ class EncodingFixerWorkflow:
                     "changed": len(file_results) + len(entity_results),
                     "failed": 0,
                     "results": [*file_results, *entity_results],
-                    "restart_recommended": bool(file_results),
+                    **_activation_advice(
+                        [str(item["target_id"]) for item in file_results]
+                    ),
                 }
                 self._remember_operation(
                     owner,
@@ -585,7 +608,9 @@ class EncodingFixerWorkflow:
                     "backup_id": backup_id,
                     "rollback_backup_id": restored["rollback_backup_id"],
                     "restored": len(restored["results"]),
-                    "restart_recommended": True,
+                    **_activation_advice(
+                        [_file_target_id(str(item["file"])) for item in restored["results"]]
+                    ),
                 }
                 self._remember_operation(
                     owner,

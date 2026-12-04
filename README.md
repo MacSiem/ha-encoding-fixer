@@ -168,7 +168,12 @@ Restore accepts only a server-issued timestamp ID. It rejects backup contents
 outside the same fixed allowlist, creates a rollback backup of the current
 files first, restores all selected backup contents as one operation and
 verifies the bytes. If restore fails, it attempts to restore the complete
-pre-restore state. Restart Home Assistant after a successful restore.
+pre-restore state.
+
+After a successful apply or restore that changed only `automations.yaml`,
+`scripts.yaml` or `scenes.yaml`, the card offers a **Reload** button for those
+domains instead of recommending a restart. Changes to `configuration.yaml` or
+packages still recommend restarting Home Assistant after reviewing the result.
 
 Entity-registry fixes are made and rolled back through Home Assistant's
 entity-registry API. Their backing-store backup is deliberately **not**

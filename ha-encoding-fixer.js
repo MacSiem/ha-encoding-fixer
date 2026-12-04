@@ -22,6 +22,8 @@
     configuration: 'Configuration', automations: 'Automations', scripts: 'Scripts',
     scenes: 'Scenes', packages: 'Packages', entity_registry: 'Entity registry',
   });
+  // Reload services the server may recommend instead of a full restart.
+  const RELOAD_LABELS = Object.freeze({ automation: 'Automations', script: 'Scripts', scene: 'Scenes' });
   const ERROR_MESSAGES = Object.freeze({
     authorization_required: 'Administrator access is required.',
     integration_unavailable: 'The Encoding Fixer integration is not available. Reload the integration and try again.',
@@ -121,7 +123,12 @@
   "Clear": "Wyczyść",
   "Preview is partial because one or more targets were unavailable or invalid UTF-8. Only visible findings can be selected.": "Podgląd jest częściowy, ponieważ co najmniej jeden cel był niedostępny lub miał niepoprawne kodowanie UTF-8. Można wybrać tylko widoczne wyniki.",
   "Apply selected fixes: {count}": "Zastosuj wybrane poprawki: {count}",
-  "Select findings to continue": "Wybierz wyniki, aby kontynuować"
+  "Select findings to continue": "Wybierz wyniki, aby kontynuować",
+  "Applied and verified targets: {count}. Backup: {backup}. Reload {targets} to use the result.": "Zastosowane i zweryfikowane cele: {count}. Kopia zapasowa: {backup}. Przeładuj: {targets}, aby użyć wyniku.",
+  "Restored and verified files: {count}. Reload {targets} to use the result.": "Przywrócone i zweryfikowane pliki: {count}. Przeładuj: {targets}, aby użyć wyniku.",
+  "Reload {targets}": "Przeładuj: {targets}",
+  "Reloaded: {targets}.": "Przeładowano: {targets}.",
+  "The reload could not be completed. Retry, or restart Home Assistant after reviewing the result.": "Nie udało się przeładować. Spróbuj ponownie albo uruchom ponownie Home Assistant po sprawdzeniu wyniku."
 });
 
   class HAEncodingFixer extends HTMLElement {
@@ -149,6 +156,7 @@
       this._selectedBackup = '';
       this._restoreConfirmed = false;
       this._notice = null;
+      this._reloadDomains = [];
       this._bindEvents();
       this._render();
     }
@@ -193,6 +201,7 @@
         this._selectedBackup = '';
         this._restoreConfirmed = false;
         this._notice = null;
+        this._reloadDomains = [];
       }
       this._connection = nextConnection;
       this._userId = nextUserId;
@@ -222,6 +231,7 @@
         if (action === 'apply') void this._apply();
         if (action === 'list-backups') void this._loadBackups();
         if (action === 'restore') void this._restore();
+        if (action === 'reload') void this._reload();
         if (action === 'select-all') {
           this._selectedChanges = new Set((this._previewState?.findings || []).map((item) => item.change_id));
           this._confirmed = false;
@@ -391,6 +401,7 @@
       }
       this._busy = true;
       this._notice = null;
+      this._reloadDomains = [];
       this._render();
       const epoch = this._epoch;
       try {
@@ -401,9 +412,12 @@
         }, epoch);
         if (response?.status !== 'success' || !Number.isInteger(response.changed) || response.changed < 0) throw { code: 'request_failed' };
         this._clearPreview(false);
+        this._reloadDomains = this._reloadAdvice(response);
         this._notice = { kind: 'success', message: response.restart_recommended
           ? 'Applied and verified targets: {count}. Backup: {backup}. Restart Home Assistant after reviewing the result.'
-          : 'Applied and verified targets: {count}. Backup: {backup}.', values: { count: response.changed, backup: _asText(response.backup_id) } };
+          : this._reloadDomains.length
+            ? 'Applied and verified targets: {count}. Backup: {backup}. Reload {targets} to use the result.'
+            : 'Applied and verified targets: {count}. Backup: {backup}.', values: { count: response.changed, backup: _asText(response.backup_id), targets: this._reloadTargets() } };
         await this._loadBackups(epoch);
       } catch (error) {
         if (this._errorCode(error) !== 'request_cancelled') this._showError(error);
@@ -423,6 +437,7 @@
       }
       this._busy = true;
       this._notice = null;
+      this._reloadDomains = [];
       this._render();
       const epoch = this._epoch;
       try {
@@ -433,10 +448,46 @@
         }, epoch);
         if (response?.status !== 'success' || !Number.isInteger(response.restored) || response.restored < 0) throw { code: 'request_failed' };
         this._restoreConfirmed = false;
-        this._notice = { kind: 'success', message: 'Restored and verified files: {count}. Restart Home Assistant after reviewing the result.', values: { count: response.restored } };
+        this._reloadDomains = this._reloadAdvice(response);
+        this._notice = { kind: 'success', message: this._reloadDomains.length && response.restart_recommended === false
+          ? 'Restored and verified files: {count}. Reload {targets} to use the result.'
+          : 'Restored and verified files: {count}. Restart Home Assistant after reviewing the result.', values: { count: response.restored, targets: this._reloadTargets() } };
         await this._loadBackups(epoch);
       } catch (error) {
         if (this._errorCode(error) !== 'request_cancelled') this._showError(error);
+      } finally {
+        if (epoch === this._epoch) {
+          this._busy = false;
+          this._render();
+        }
+      }
+    }
+
+    _reloadAdvice(response) {
+      if (response?.restart_recommended !== false || !Array.isArray(response?.reload_domains)) return [];
+      return [...new Set(response.reload_domains.filter((domain) => Object.hasOwn(RELOAD_LABELS, domain)))];
+    }
+
+    _reloadTargets() {
+      return this._reloadDomains.map((domain) => this._t(RELOAD_LABELS[domain])).join(', ');
+    }
+
+    async _reload() {
+      const domains = [...this._reloadDomains];
+      if (this._busy || !this._isAdmin() || !domains.length || typeof this._hass?.callService !== 'function') return;
+      this._busy = true;
+      this._render();
+      const epoch = this._epoch;
+      const targets = this._reloadTargets();
+      try {
+        for (const domain of domains) {
+          await this._hass.callService(domain, 'reload');
+          if (epoch !== this._epoch) return;
+        }
+        this._reloadDomains = [];
+        this._notice = { kind: 'success', message: 'Reloaded: {targets}.', values: { targets } };
+      } catch {
+        if (epoch === this._epoch) this._notice = { kind: 'error', message: 'The reload could not be completed. Retry, or restart Home Assistant after reviewing the result.' };
       } finally {
         if (epoch === this._epoch) {
           this._busy = false;
@@ -512,6 +563,7 @@
       const activeTab = configuredTab ? (this._activeSection || configuredTab) : null;
       const nav = activeTab ? `<nav class="sections" aria-label="${t('Sections')}">${tabs.map((id, i) => `<button type="button" data-action="section" data-section="${id}" aria-pressed="${activeTab === id}">${t(['Choose allowlisted targets', 'Review redacted findings', 'Recovery'][i])}</button>`).join('')}</nav>` : '';
       const selectedCount = this._selectedChanges.size;
+      const reload = this._reloadDomains.length ? `<button class="secondary reload" data-action="reload" type="button" ${this._busy ? 'disabled' : ''}>${t('Reload {targets}', { targets: this._reloadTargets() })}</button>` : '';
       const notice = this._notice ? `<div class="notice ${_esc(this._notice.kind)}" role="status">${_esc(this._t(this._notice.message, this._notice.values))}</div>` : '';
       const preview = this._previewState;
       const targetSummary = [...this._selectedTargets].map((id) => this._t(LABELS[id] || id)).join(', ');
@@ -522,6 +574,7 @@
         <ha-card>
           <header><div><span class="eyebrow">${t('Home Assistant · local only')}</span><h1>Encoding Fixer</h1><p>${t('Preview, validate, back up and repair mojibake without exposing configuration contents to the browser.')}</p></div><span class="shield">${t('Admin')}</span></header>
           ${notice}
+          ${reload ? `<div class="reload-bar">${reload}</div>` : ''}
           ${nav}
           <section class="panel" data-section-panel="targets" ${activeTab && activeTab !== 'targets' ? 'hidden' : ''}>
             <div class="section-title"><div><span class="eyebrow">${t('Step 1')}</span><h2>${t('Choose allowlisted targets')}</h2></div><span class="status-dot">${t('Read-only preview')}</span></div>
@@ -594,6 +647,7 @@
       .confirm { margin:18px 0; cursor:pointer; color:var(--secondary-text-color); line-height:1.65; font-size:13.5px; }
       .confirm.important { border-color:color-mix(in srgb, var(--warning-color, #ed8b00) 45%, var(--divider-color)); background:color-mix(in srgb, var(--warning-color, #ed8b00) 8%, transparent); }
       .notice { margin:18px; padding:15px 17px; border-radius:10px; line-height:1.65; font-size:13.5px; border:1px solid transparent; overflow-wrap:anywhere; }
+      .reload-bar { margin:0 18px 18px; }
       .notice.error { color:var(--error-color, #b3261e); background:color-mix(in srgb, var(--error-color, #b3261e) 9%, transparent); border-color:color-mix(in srgb, var(--error-color, #b3261e) 25%, transparent); }
       .notice.success { color:var(--primary-text-color, #000); background:var(--card-background-color, #fff); border-color:var(--success-color, #16855b); }
       .notice.warning { margin:0 0 12px; color:var(--warning-color, #a65d00); background:color-mix(in srgb, var(--warning-color, #ed8b00) 9%, transparent); }
