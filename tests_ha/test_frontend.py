@@ -249,3 +249,30 @@ async def test_bundled_or_stock_resource_has_no_repairs_issue(hass: HomeAssistan
     await resources.async_create_item({"res_type": "module", "url": CARD_URL})
     assert await encoding_frontend.async_register_card(hass) == "existing_resource"
     assert ir.async_get(hass).async_get_issue(DOMAIN, "legacy_card_resource") is None
+
+
+async def test_versioned_card_url_is_cacheable_and_legacy_urls_revalidate(
+    hass: HomeAssistant, hass_client,
+) -> None:
+    """Audit 2026-12-04 P2: the current versioned URL sends max-age > 0."""
+    await _setup(hass)
+    client = await hass_client()
+    bundled = Path(encoding_frontend.__file__).parent / "www" / encoding_frontend.CARD_FILENAME
+
+    response = await client.get(encoding_frontend.versioned_card_url())
+    assert response.status == 200
+    assert await response.read() == bundled.read_bytes()
+    cache = response.headers["Cache-Control"]
+    max_age = int(cache.split("max-age=", 1)[1].split(",", 1)[0])
+    assert max_age > 0
+
+    for url in (CARD_URL, f"{CARD_URL}?v=6.0.3"):
+        response = await client.get(url)
+        assert response.status == 200
+        assert await response.read() == bundled.read_bytes()
+        assert response.headers["Cache-Control"] == "no-cache"
+
+    # Only the bundled card is served; no other package file is reachable.
+    for url in ("/ha_encoding_fixer/manifest.json", "/ha_encoding_fixer/www/ha-encoding-fixer-card.js"):
+        response = await client.get(url)
+        assert response.status == 404

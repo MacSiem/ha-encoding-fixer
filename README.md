@@ -147,7 +147,8 @@ with the resource URL to remove; it disappears after the resource is removed and
 the integration is reloaded or Home Assistant restarts.
 YAML resources are not changed; YAML-mode dashboards use Home Assistant's
 frontend registration. Reload the browser after an upgrade. No manual resource
-entry is required.
+entry is required. The browser may cache the current versioned card URL; any
+other URL of the bundled card is revalidated on each load.
 
 The optional one-line support link appears only for administrators. Set
 `show_support: false` in the card configuration to hide it; dismissing it is
