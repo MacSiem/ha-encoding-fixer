@@ -127,6 +127,7 @@
   "Applied and verified targets: {count}. Backup: {backup}. Reload {targets} to use the result.": "Zastosowane i zweryfikowane cele: {count}. Kopia zapasowa: {backup}. Przeładuj: {targets}, aby użyć wyniku.",
   "Restored and verified files: {count}. Reload {targets} to use the result.": "Przywrócone i zweryfikowane pliki: {count}. Przeładuj: {targets}, aby użyć wyniku.",
   "Reload {targets}": "Przeładuj: {targets}",
+  "Open sidebar": "Otwórz pasek boczny",
   "Reloaded: {targets}.": "Przeładowano: {targets}.",
   "The reload could not be completed. Retry, or restart Home Assistant after reviewing the result.": "Nie udało się przeładować. Spróbuj ponownie albo uruchom ponownie Home Assistant po sprawdzeniu wyniku."
 });
@@ -157,6 +158,7 @@
       this._restoreConfirmed = false;
       this._notice = null;
       this._reloadDomains = [];
+      this._narrow = false;
       this._bindEvents();
       this._render();
     }
@@ -213,6 +215,24 @@
     }
     get hass() { return this._hass; }
 
+    // Home Assistant sets `narrow` on sidebar panels when its own sidebar is
+    // hidden (phones). The panel then needs its own button to open it.
+    set narrow(value) {
+      const next = Boolean(value);
+      if (next === this._narrow) return;
+      this._narrow = next;
+      this._render();
+    }
+    get narrow() { return this._narrow; }
+
+    _isPanel() { return false; }
+
+    _toolbar() {
+      if (!this._isPanel() || !this._narrow) return '';
+      const label = _esc(this._t('Open sidebar'));
+      return `<div class="panel-toolbar"><button class="menu-button" data-action="toggle-menu" type="button" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"></path></svg></button><span>Encoding Fixer</span></div>`;
+    }
+
     _t(message, values = {}) {
       const template = this._language === 'pl' ? (PL[message] || message) : message;
       return template.replace(/\{(\w+)\}/g, (match, key) => Object.hasOwn(values, key) ? _asText(values[key]) : match);
@@ -232,6 +252,7 @@
         if (action === 'list-backups') void this._loadBackups();
         if (action === 'restore') void this._restore();
         if (action === 'reload') void this._reload();
+        if (action === 'toggle-menu') this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true }));
         if (action === 'select-all') {
           this._selectedChanges = new Set((this._previewState?.findings || []).map((item) => item.change_id));
           this._confirmed = false;
@@ -551,11 +572,11 @@
       const focusValue = focusAttribute ? active.getAttribute(focusAttribute) : null;
       const t = (message, values) => _esc(this._t(message, values));
       if (!this._hass) {
-        this.shadowRoot.innerHTML = `<style>${this._styles()}</style><ha-card><div class="loading">${t('Connecting to Home Assistant…')}</div></ha-card>`;
+        this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><div class="loading">${t('Connecting to Home Assistant…')}</div></ha-card>`;
         return;
       }
       if (!this._isAdmin()) {
-        this.shadowRoot.innerHTML = `<style>${this._styles()}</style><ha-card><div class="permission"><span class="lock">${t('Restricted')}</span><h2>${t('Administrator access required')}</h2><p>${t('Encoding previews can inspect configuration metadata and fixes can write configuration files. This card does not use a reduced-permission fallback.')}</p></div></ha-card>`;
+        this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><div class="permission"><span class="lock">${t('Restricted')}</span><h2>${t('Administrator access required')}</h2><p>${t('Encoding previews can inspect configuration metadata and fixes can write configuration files. This card does not use a reduced-permission fallback.')}</p></div></ha-card>`;
         return;
       }
       const tabs = ['targets', 'review', 'recovery'];
@@ -571,6 +592,7 @@
         <label class="confirm important"><input type="checkbox" data-confirm ${this._confirmed ? 'checked' : ''}><span>${t('I reviewed {count} selected findings for {targets}. Apply will revalidate source hashes and YAML, back up every target before any write, verify readback, and roll back the whole write set on failure.', { count: selectedCount, targets: targetSummary })}</span></label>` : '';
       const html = `
         <style>${this._styles()}</style>
+        ${this._toolbar()}
         <ha-card>
           <header><div><span class="eyebrow">${t('Home Assistant · local only')}</span><h1>Encoding Fixer</h1><p>${t('Preview, validate, back up and repair mojibake without exposing configuration contents to the browser.')}</p></div><span class="shield">${t('Admin')}</span></header>
           ${notice}
@@ -617,6 +639,9 @@
       .shield,.status-dot,.verified,.lock { white-space:nowrap; border-radius:999px; padding:6px 10px; font-size:12px; font-weight:750; background:color-mix(in srgb, var(--primary-color) 12%, transparent); color:var(--primary-color); }
       .panel { margin:18px; padding:22px; border:1px solid var(--divider-color); border-radius:14px; background:color-mix(in srgb, var(--card-background-color) 96%, var(--primary-color) 4%); }
       [hidden] { display:none !important; }
+      .panel-toolbar { display:flex; align-items:center; gap:8px; min-height:56px; padding:4px 8px; color:var(--app-header-text-color, var(--text-primary-color, #fff)); background:var(--app-header-background-color, var(--primary-color, #03a9f4)); font-size:20px; font-weight:500; }
+      .panel-toolbar .menu-button { width:48px; min-width:48px; height:48px; padding:0; display:inline-flex; align-items:center; justify-content:center; background:transparent; color:inherit; border-radius:50%; }
+      .panel-toolbar svg { width:24px; height:24px; fill:currentColor; }
       .sections { display:flex; flex-wrap:wrap; gap:8px; margin:18px; }
       .sections button { background:var(--card-background-color); color:var(--primary-text-color); border:1px solid var(--divider-color); }
       .sections button[aria-pressed=true] { border:2px solid var(--primary-color); }
@@ -737,7 +762,9 @@
   if (!customElements.get('ha-encoding-fixer')) customElements.define('ha-encoding-fixer', HAEncodingFixer);
   // The sidebar must use this integration's frontend even when a legacy
   // dashboard resource has already defined the public card element.
-  if (!customElements.get('ha-encoding-fixer-panel')) customElements.define('ha-encoding-fixer-panel', class extends HAEncodingFixer {});
+  if (!customElements.get('ha-encoding-fixer-panel')) customElements.define('ha-encoding-fixer-panel', class extends HAEncodingFixer {
+    _isPanel() { return true; }
+  });
   window.customCards = window.customCards || [];
   if (!window.customCards.some((card) => card.type === TAG)) {
     window.customCards.push({ type: TAG, name: 'Encoding Fixer', description: 'Secure, local-only mojibake repair with verified backups.' });
