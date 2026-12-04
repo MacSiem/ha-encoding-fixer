@@ -405,6 +405,94 @@ def list_backups(hass: Any, *, _include_mtime: bool = False) -> list[dict[str, A
     return backups
 
 
+def _removable_backup_tree(directory: Path) -> list[Path] | None:
+    """Return a bottom-up removal plan, or ``None`` if anything is unexpected.
+
+    Only plain directories and regular, allowlisted backup files are removed.
+    A symlink, special file or unknown file name keeps the whole directory.
+    """
+    plan: list[Path] = []
+    failed = False
+
+    def fail(_error: OSError) -> None:
+        nonlocal failed
+        failed = True
+
+    for current, directories, filenames in os.walk(
+        directory, topdown=False, followlinks=False, onerror=fail
+    ):
+        current_path = Path(current)
+        for name in filenames:
+            path = current_path / name
+            if not stat.S_ISREG(path.lstat().st_mode):
+                return None
+            try:
+                validate_backup_content_path(path.relative_to(directory).as_posix())
+            except ValueError:
+                return None
+            plan.append(path)
+        for name in directories:
+            if not stat.S_ISDIR((current_path / name).lstat().st_mode):
+                return None
+        plan.append(current_path)
+    return None if failed else plan
+
+
+def prune_backups(
+    hass: Any,
+    keep: int,
+    *,
+    protected: set[str] | frozenset[str] = frozenset(),
+) -> list[str]:
+    """Remove the oldest timestamped backups beyond ``keep``.
+
+    The newest ``keep`` backup directories and every ``protected`` ID are
+    always kept. Directories with unexpected content are never touched.
+    Returns the removed backup IDs.
+    """
+    if keep < 1:
+        raise ValueError("At least one backup must be kept")
+    config_root = _config_root(hass)
+    backup_root = config_root / BACKUP_DIR_NAME
+    try:
+        info = backup_root.lstat()
+    except FileNotFoundError:
+        return []
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise OSError("unsafe backup root")
+    candidates = sorted(
+        (
+            entry
+            for entry in backup_root.iterdir()
+            if BACKUP_ID_RE.match(entry.name)
+            and not entry.is_symlink()
+            and entry.is_dir()
+        ),
+        key=lambda entry: entry.name,
+        reverse=True,
+    )
+    removed: list[str] = []
+    for directory in candidates[keep:]:
+        if directory.name in protected:
+            continue
+        try:
+            plan = _removable_backup_tree(directory)
+            if plan is None:
+                continue
+            for path in plan:
+                info = path.lstat()
+                if stat.S_ISDIR(info.st_mode):
+                    path.rmdir()
+                elif stat.S_ISREG(info.st_mode):
+                    path.unlink()
+                else:
+                    raise OSError("unsafe backup entry")
+        except OSError:
+            continue
+        removed.append(directory.name)
+    return removed
+
+
 def restore_backup(
     hass: Any,
     backup_id: str,

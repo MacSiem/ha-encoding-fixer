@@ -21,4 +21,6 @@ PANEL_TITLE = "Encoding Fixer"
 PANEL_ICON = "mdi:code-braces"
 
 BACKUP_DIR_NAME = "ha_encoding_fixer_backups"
+# Newest timestamped repair/restore backups kept after a successful operation.
+BACKUP_RETENTION = 10
 ENTITY_REGISTRY_STORAGE = ".storage/core.entity_registry"

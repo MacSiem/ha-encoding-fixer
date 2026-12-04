@@ -23,7 +23,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
 from . import backup, scanner, workflow
-from .const import DATA_WORKFLOW, DOMAIN, ENTITY_REGISTRY_STORAGE
+from .const import BACKUP_RETENTION, DATA_WORKFLOW, DOMAIN, ENTITY_REGISTRY_STORAGE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -172,6 +172,20 @@ class EncodingFixerWorkflow:
         if record["error"]:
             raise workflow.WorkflowError(str(record["error"]))
         return deepcopy(record["result"])
+
+    async def _async_prune_backups(self, *protected: str) -> None:
+        """Apply backup retention after a verified operation; never fail it."""
+        try:
+            await self.hass.async_add_executor_job(
+                partial(
+                    backup.prune_backups,
+                    self.hass,
+                    BACKUP_RETENTION,
+                    protected=frozenset(item for item in protected if item),
+                )
+            )
+        except Exception:  # noqa: BLE001 - retention is best effort
+            _LOGGER.warning("Encoding Fixer could not apply backup retention")
 
     @_requires_active
     @_read_session
@@ -503,6 +517,7 @@ class EncodingFixerWorkflow:
                     fingerprint,
                     result=result,
                 )
+                await self._async_prune_backups(backup_id)
                 return result
             except workflow.WorkflowError as err:
                 self._remember_operation(
@@ -577,6 +592,9 @@ class EncodingFixerWorkflow:
                     operation_id,
                     fingerprint,
                     result=result,
+                )
+                await self._async_prune_backups(
+                    backup_id, restored["rollback_backup_id"]
                 )
                 if cancellation is not None:
                     raise cancellation

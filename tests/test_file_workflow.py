@@ -992,3 +992,94 @@ class BackupChronologyTests(unittest.TestCase):
                 [item['backup_id'] for item in backup.list_backups(hass)],
                 ['20261127-123000', '20261126-090000', '20261125-080000'],
             )
+
+
+class _ExecutorHass(_Hass):
+    def __init__(self, config_root: Path, websocket_module) -> None:
+        super().__init__(config_root)
+        self.data = {websocket_module.DOMAIN: {}}
+
+    async def async_add_executor_job(self, function, *args):
+        return function(*args)
+
+
+class BackupRetentionTests(unittest.TestCase):
+    """Audit 2026-12-04 P2: keep only the newest repair backups."""
+
+    def test_twelve_applies_keep_at_most_ten_backup_directories(self) -> None:
+        websocket_module = _load_websocket_module()
+        with tempfile.TemporaryDirectory() as root_name:
+            root = Path(root_name)
+            target = root / "configuration.yaml"
+            hass = _ExecutorHass(root, websocket_module)
+            service = websocket_module.EncodingFixerWorkflow(hass)
+            connection = types.SimpleNamespace(
+                user=types.SimpleNamespace(id="admin-1", is_admin=True)
+            )
+            backup_ids = []
+            real_datetime = backup.datetime
+
+            class Clock(real_datetime):
+                # One operation per minute, like real use; IDs never collide.
+                ticks = 0
+
+                @classmethod
+                def now(cls, tz=None):
+                    cls.ticks += 1
+                    return real_datetime(2026, 12, 4, 8, 0) + backup.timedelta(minutes=cls.ticks)
+
+            backup.datetime = Clock
+            self.addCleanup(setattr, backup, "datetime", real_datetime)
+
+            async def scenario() -> None:
+                for index in range(12):
+                    target.write_text(f"name: WÅ‚Ä…cznik {index}\n", encoding="utf-8")
+                    preview = await service.async_preview(connection, ["configuration"])
+                    result = await service.async_apply(
+                        connection,
+                        preview["preview_id"],
+                        [item["change_id"] for item in preview["findings"]],
+                        f"operation-retention-{index:04d}-abcdef",
+                    )
+                    self.assertEqual(result["status"], "success")
+                    backup_ids.append(result["backup_id"])
+
+            asyncio.run(scenario())
+            kept = sorted(path.name for path in (root / backup.BACKUP_DIR_NAME).iterdir())
+            self.assertLessEqual(len(kept), 10)
+            self.assertEqual(kept, sorted(backup_ids)[-10:])
+            self.assertEqual(target.read_text(encoding="utf-8"), "name: Włącznik 11\n")
+
+    def test_prune_keeps_protected_and_unexpected_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as root_name, tempfile.TemporaryDirectory() as outside_name:
+            root = Path(root_name)
+            outside = Path(outside_name)
+            (outside / "keep.yaml").write_text("x: 1\n")
+            backup_root = root / backup.BACKUP_DIR_NAME
+            ids = [f"20261201-0000{second:02d}" for second in range(6)]
+            for backup_id in ids:
+                folder = backup_root / backup_id / "packages"
+                folder.mkdir(parents=True)
+                (folder / "a.yaml").write_text("a: 1\n")
+            # Oldest entry holds a non-allowlisted file and must be preserved.
+            (backup_root / ids[0] / "notes.txt").write_text("manual\n")
+            # A symlinked backup ID pointing outside must never be followed.
+            (backup_root / "20261130-000000").symlink_to(outside, target_is_directory=True)
+            (backup_root / "manual-folder").mkdir()
+            hass = _Hass(root)
+
+            removed = backup.prune_backups(hass, 2, protected={ids[1]})
+
+            self.assertEqual(sorted(removed), [ids[2], ids[3]])
+            remaining = sorted(path.name for path in backup_root.iterdir())
+            self.assertEqual(
+                remaining,
+                sorted(["20261130-000000", "manual-folder", ids[0], ids[1], ids[4], ids[5]]),
+            )
+            self.assertEqual((outside / "keep.yaml").read_text(), "x: 1\n")
+            self.assertEqual(
+                [item["backup_id"] for item in backup.list_backups(hass)],
+                [ids[5], ids[4], ids[1], ids[0]],
+            )
+            with self.assertRaises(ValueError):
+                backup.prune_backups(hass, 0)
