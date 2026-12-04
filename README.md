@@ -219,6 +219,9 @@ and is not equivalent to this recovery procedure.
   configuration value is semantically correct.
 - A partial preview is labelled clearly. Unavailable, unsafe, oversized,
   binary or invalid UTF-8 targets are not modified.
+- One operation applies at most 2000 findings. A larger preview offers the
+  first 2000 and says how many were found; apply them, then create a new
+  preview for the rest.
 - If automatic rollback cannot be verified, stop and inspect the local Home
   Assistant logs and the timestamped backup before retrying.
 - The card and integration must come from the same release. If you keep an older

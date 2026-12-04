@@ -303,9 +303,12 @@ class EncodingFixerWorkflow:
         if ENTITY_TARGET_ID in selected_targets:
             entity_internal, entity_public = await self._async_entity_preview()
 
-        findings = [*file_preview["findings"], *entity_public]
-        if len(findings) > MAX_CHANGES:
-            raise workflow.WorkflowError("too_many_findings")
+        all_findings = [*file_preview["findings"], *entity_public]
+        # A preview larger than one operation is not rejected: it offers the
+        # first MAX_CHANGES findings, and a new preview after applying them
+        # shows the rest. Only offered change IDs can be applied.
+        total_findings = len(all_findings)
+        findings = all_findings[:MAX_CHANGES]
         preview_id = secrets.token_urlsafe(24)
         expires_at = datetime.now(UTC) + timedelta(seconds=PREVIEW_TTL_SECONDS)
         record = {
@@ -331,6 +334,8 @@ class EncodingFixerWorkflow:
             "expires_at": expires_at.isoformat(),
             "target_ids": selected_targets,
             "findings": findings,
+            "total_findings": total_findings,
+            "truncated": total_findings > len(findings),
             "errors": file_preview["errors"],
             "scanned_files": file_preview["scanned_files"],
             "completeness": file_preview["completeness"],

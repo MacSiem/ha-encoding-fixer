@@ -1175,3 +1175,57 @@ class ActivationAdviceTests(unittest.TestCase):
             self.assertFalse(result["restart_recommended"])
             self.assertEqual(result["reload_domains"], ["automation"])
             self.assertEqual((root / "automations.yaml").read_text(), "- alias: Before\n")
+
+
+class LargePreviewTests(unittest.TestCase):
+    """Audit 2026-12-04 P2: more than 2000 findings can be fixed in steps."""
+
+    def test_2500_findings_are_fixed_in_two_steps(self) -> None:
+        websocket_module = _load_websocket_module()
+        with tempfile.TemporaryDirectory() as root_name:
+            root = Path(root_name)
+            target = root / "configuration.yaml"
+            target.write_text(
+                "".join(
+                    f"item_{index}:\n  name: WÅ‚Ä…cznik {index}\n" for index in range(2500)
+                ),
+                encoding="utf-8",
+            )
+            hass = _ExecutorHass(root, websocket_module)
+            service = websocket_module.EncodingFixerWorkflow(hass)
+            connection = types.SimpleNamespace(
+                user=types.SimpleNamespace(id="admin-1", is_admin=True)
+            )
+            steps = []
+
+            async def scenario() -> None:
+                for step in range(3):
+                    preview = await service.async_preview(connection, ["configuration"])
+                    steps.append(
+                        (len(preview["findings"]), preview["total_findings"], preview["truncated"])
+                    )
+                    if not preview["findings"]:
+                        return
+                    if step == 0:
+                        # Change IDs outside the offered page are never accepted.
+                        with self.assertRaises(websocket_module.workflow.WorkflowError) as err:
+                            await service.async_apply(
+                                connection,
+                                preview["preview_id"],
+                                ["x" * 32],
+                                "operation-large-invalid-0001",
+                            )
+                        self.assertEqual(err.exception.code, "invalid_change_selection")
+                    result = await service.async_apply(
+                        connection,
+                        preview["preview_id"],
+                        [item["change_id"] for item in preview["findings"]],
+                        f"operation-large-step-{step:04d}",
+                    )
+                    self.assertEqual(result["status"], "success")
+
+            asyncio.run(scenario())
+            self.assertEqual(steps, [(2000, 2500, True), (500, 500, False), (0, 0, False)])
+            text = target.read_text(encoding="utf-8")
+            self.assertNotIn("Å", text)
+            self.assertEqual(text.count("Włącznik"), 2500)

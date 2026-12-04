@@ -128,6 +128,7 @@
   "Restored and verified files: {count}. Reload {targets} to use the result.": "Przywrócone i zweryfikowane pliki: {count}. Przeładuj: {targets}, aby użyć wyniku.",
   "Reload {targets}": "Przeładuj: {targets}",
   "Open sidebar": "Otwórz pasek boczny",
+  "Showing the first {count} of {total} findings. Apply them, then create a new preview for the rest.": "Widoczne są pierwsze wyniki: {count} z {total}. Zastosuj je, a następnie utwórz nowy podgląd dla pozostałych.",
   "Reloaded: {targets}.": "Przeładowano: {targets}.",
   "The reload could not be completed. Retry, or restart Home Assistant after reviewing the result.": "Nie udało się przeładować. Spróbuj ponownie albo uruchom ponownie Home Assistant po sprawdzeniu wyniku."
 });
@@ -535,6 +536,14 @@
         </details>` : '');
     }
 
+    _truncatedMarkup() {
+      const preview = this._previewState;
+      const count = (preview?.findings || []).length;
+      const total = preview?.total_findings;
+      if (preview?.truncated !== true || !Number.isInteger(total) || total <= count) return '';
+      return `<div class="notice warning" data-truncated>${_esc(this._t('Showing the first {count} of {total} findings. Apply them, then create a new preview for the rest.', { count, total }))}</div>`;
+    }
+
     _findingsMarkup() {
       const t = (message, values) => _esc(this._t(message, values));
       const findings = this._previewState?.findings || [];
@@ -605,6 +614,7 @@
           </section>
           <section class="panel" data-section-panel="review" ${activeTab && activeTab !== 'review' ? 'hidden' : ''}>
             <div class="section-title"><div><span class="eyebrow">${t('Step 2')}</span><h2>${t('Review redacted findings')}</h2></div>${preview ? `<button class="link" data-action="clear-preview" type="button">${t('Clear')}</button>` : ''}</div>
+            ${this._truncatedMarkup()}
             ${preview?.completeness === 'partial' ? `<div class="notice warning">${t('Preview is partial because one or more targets were unavailable or invalid UTF-8. Only visible findings can be selected.')}</div>` : ''}
             ${this._findingsMarkup()}
             ${confirmation}
