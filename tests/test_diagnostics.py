@@ -22,6 +22,13 @@ sys.modules['homeassistant.helpers.storage'] = storage
 
 diagnostics = _load('encoding_fixer_security.diagnostics', 'custom_components/ha_encoding_fixer/diagnostics.py')
 
+
+def _stub_device_registry():
+    module = types.ModuleType('homeassistant.helpers.device_registry')
+    module.DeviceEntryType = types.SimpleNamespace(SERVICE='service')
+    module.DeviceInfo = dict
+    sys.modules['homeassistant.helpers.device_registry'] = module
+
 class DiagnosticTests(unittest.TestCase):
     def setUp(self): Store.data.clear()
 
@@ -84,6 +91,7 @@ class DiagnosticTests(unittest.TestCase):
         const_module.EntityCategory = types.SimpleNamespace(DIAGNOSTIC='diagnostic')
         sys.modules['homeassistant.components.sensor'] = sensor_module
         sys.modules['homeassistant.const'] = const_module
+        _stub_device_registry()
         sensor = _load('encoding_fixer_security.sensor', 'custom_components/ha_encoding_fixer/sensor.py')
         state = diagnostics.Diagnostics(None, 'entry')
         preview = sensor.PreviewSensor('entry', state); backups = sensor.BackupSensor('entry')
@@ -93,6 +101,48 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(preview.extra_state_attributes, {'completeness':'unknown'})
         self.assertNotEqual(preview._attr_unique_id, backups._attr_unique_id)
         self.assertEqual(preview._attr_entity_category, 'diagnostic')
+        self.assertEqual(preview._attr_device_info, backups._attr_device_info)
+        self.assertEqual(preview._attr_device_info['identifiers'], {('ha_encoding_fixer', 'entry')})
+
+    def test_binary_sensor_follows_last_scan_and_persists(self):
+        _load_websocket_module()
+        binary_module = types.ModuleType('homeassistant.components.binary_sensor')
+        class BinarySensorEntity: pass
+        binary_module.BinarySensorEntity = BinarySensorEntity
+        binary_module.BinarySensorDeviceClass = types.SimpleNamespace(PROBLEM='problem')
+        const_module = types.ModuleType('homeassistant.const')
+        const_module.EntityCategory = types.SimpleNamespace(DIAGNOSTIC='diagnostic')
+        sys.modules['homeassistant.components.binary_sensor'] = binary_module
+        sys.modules['homeassistant.const'] = const_module
+        _stub_device_registry()
+        module = _load('encoding_fixer_security.binary_sensor', 'custom_components/ha_encoding_fixer/binary_sensor.py')
+        async def run():
+            state = diagnostics.Diagnostics(None, 'entry')
+            await state.async_load()
+            entity = module.MojibakeFoundSensor('entry', state)
+            self.assertFalse(entity._attr_entity_registry_enabled_default)
+            self.assertTrue(entity._attr_has_entity_name)
+            self.assertEqual(entity._attr_translation_key, 'mojibake_found')
+            self.assertEqual(entity._attr_unique_id, 'entry_mojibake_found')
+            self.assertEqual(entity._attr_device_class, 'problem')
+            self.assertEqual(entity._attr_entity_category, 'diagnostic')
+            self.assertEqual(entity._attr_device_info['identifiers'], {('ha_encoding_fixer', 'entry')})
+            self.assertIsNone(entity.is_on)
+            writes = []
+            unsubscribe = state.subscribe(lambda: writes.append(entity.is_on))
+            await state.async_record_scan(True)
+            self.assertTrue(entity.is_on)
+            await state.async_record_preview(4, 'complete')
+            self.assertEqual(Store.data[state._store.key], {'count': 4, 'completeness': 'complete', 'found': True})
+            await state.async_record_scan(False)
+            self.assertEqual(writes, [True, True, False])
+            unsubscribe()
+            loaded = diagnostics.Diagnostics(None, 'entry'); await loaded.async_load()
+            self.assertIs(loaded.found, False)
+            Store.data[state._store.key] = {'found': 'yes'}
+            invalid = diagnostics.Diagnostics(None, 'entry'); await invalid.async_load()
+            self.assertIsNone(invalid.found)
+        asyncio.run(run())
 
     def test_package_scan_one_walk_and_skipped_symlink_is_partial(self):
         with tempfile.TemporaryDirectory() as name, tempfile.TemporaryDirectory() as outside:

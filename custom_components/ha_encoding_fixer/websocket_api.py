@@ -8,7 +8,7 @@ import json
 import logging
 import secrets
 import time
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from contextlib import asynccontextmanager
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
@@ -23,7 +23,14 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
 from . import backup, scanner, workflow
-from .const import BACKUP_RETENTION, DATA_WORKFLOW, DOMAIN, ENTITY_REGISTRY_STORAGE
+from .const import (
+    BACKUP_RETENTION,
+    DATA_WORKFLOW,
+    DOMAIN,
+    ENTITY_REGISTRY_STORAGE,
+    EVENT_SCAN_COMPLETED,
+    MAX_SCAN_LOCATIONS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -230,16 +237,21 @@ class EncodingFixerWorkflow:
         ]
         return {"schema_version": 1, "targets": targets}
 
-    async def _async_entity_preview(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    def _mojibake_entities(self):
+        """Yield registry entries whose custom name has a certain fix."""
         registry = er.async_get(self.hass)
-        internal: list[dict[str, Any]] = []
-        public: list[dict[str, Any]] = []
         for entry in registry.entities.values():
             if not entry.name:
                 continue
             detected = scanner.detect_mojibake(entry.name)
             if not detected or detected.get("uncertain") or detected["fixed"] == entry.name:
                 continue
+            yield entry, detected
+
+    async def _async_entity_preview(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        internal: list[dict[str, Any]] = []
+        public: list[dict[str, Any]] = []
+        for entry, detected in self._mojibake_entities():
             change_id = secrets.token_urlsafe(24)
             entity_ref = secrets.token_urlsafe(12)
             internal.append(
@@ -261,6 +273,100 @@ class EncodingFixerWorkflow:
             )
         return internal, public
 
+    @staticmethod
+    def _selected_targets(target_ids: list[str]) -> list[str]:
+        selected_targets = list(dict.fromkeys(target_ids))
+        if (
+            not selected_targets
+            or len(selected_targets) > len(ALL_TARGET_IDS)
+            or any(target_id not in ALL_TARGET_IDS for target_id in selected_targets)
+        ):
+            raise workflow.WorkflowError("invalid_target_selection")
+        return selected_targets
+
+    async def _async_scan_completed(
+        self,
+        source: str,
+        target_ids: list[str],
+        counts: dict[str, int],
+        completeness: str,
+    ) -> None:
+        """Update the opt-in binary sensor and announce counts only."""
+        total = sum(counts.values())
+        if self._diagnostics is not None:
+            await self._diagnostics.async_record_scan(total > 0)
+        self.hass.bus.async_fire(
+            EVENT_SCAN_COMPLETED,
+            {
+                "source": source,
+                "target_ids": list(target_ids),
+                "found": total > 0,
+                "total_findings": total,
+                "counts": dict(counts),
+                "completeness": completeness,
+            },
+        )
+
+    @_requires_active
+    @_read_session
+    async def async_scan(self, target_ids: list[str] | None = None) -> dict[str, Any]:
+        """Run the card's read-only scan and return a content-free summary.
+
+        Nothing is stored for a later repair: fixes stay in the card.
+        """
+        selected_targets = self._selected_targets(
+            list(target_ids) if target_ids else list(ALL_TARGET_IDS)
+        )
+        file_targets = [
+            target_id for target_id in selected_targets if target_id != ENTITY_TARGET_ID
+        ]
+        if file_targets:
+            file_scan = await self.hass.async_add_executor_job(
+                workflow.build_file_scan,
+                Path(self.hass.config.path()),
+                file_targets,
+            )
+        else:
+            file_scan = {
+                "locations": [],
+                "errors": [],
+                "scanned_files": 0,
+                "completeness": "complete",
+                "skipped_targets": [],
+            }
+        locations = list(file_scan["locations"])
+        if ENTITY_TARGET_ID in selected_targets:
+            locations.extend(
+                {
+                    "target_id": ENTITY_TARGET_ID,
+                    "entity_id": entry.entity_id,
+                    "kind": "mojibake",
+                }
+                for entry, _detected in self._mojibake_entities()
+            )
+        counts = {target_id: 0 for target_id in selected_targets}
+        for location in locations:
+            counts[location["target_id"]] = counts.get(location["target_id"], 0) + 1
+        total = len(locations)
+        summary = {
+            "schema_version": 1,
+            "target_ids": selected_targets,
+            "found": total > 0,
+            "total_findings": total,
+            "counts": counts,
+            "kinds": dict(Counter(location["kind"] for location in locations)),
+            "locations": locations[:MAX_SCAN_LOCATIONS],
+            "locations_truncated": total > MAX_SCAN_LOCATIONS,
+            "scanned_files": file_scan["scanned_files"],
+            "completeness": file_scan["completeness"],
+            "skipped_targets": file_scan["skipped_targets"],
+            "errors": file_scan["errors"],
+        }
+        await self._async_scan_completed(
+            "service", selected_targets, counts, file_scan["completeness"]
+        )
+        return summary
+
     @_requires_active
     @_read_session
     async def async_preview(
@@ -269,13 +375,7 @@ class EncodingFixerWorkflow:
         target_ids: list[str],
     ) -> dict[str, Any]:
         owner = self._owner(connection)
-        selected_targets = list(dict.fromkeys(target_ids))
-        if (
-            not selected_targets
-            or len(selected_targets) > len(ALL_TARGET_IDS)
-            or any(target_id not in ALL_TARGET_IDS for target_id in selected_targets)
-        ):
-            raise workflow.WorkflowError("invalid_target_selection")
+        selected_targets = self._selected_targets(target_ids)
 
         file_targets = [
             target_id for target_id in selected_targets if target_id != ENTITY_TARGET_ID
@@ -327,6 +427,12 @@ class EncodingFixerWorkflow:
 
         if self._diagnostics is not None:
             await self._diagnostics.async_record_preview(len(findings), file_preview["completeness"])
+        counts = {target_id: 0 for target_id in selected_targets}
+        for finding in all_findings:
+            counts[finding["target_id"]] = counts.get(finding["target_id"], 0) + 1
+        await self._async_scan_completed(
+            "card", selected_targets, counts, file_preview["completeness"]
+        )
 
         return {
             "schema_version": 1,

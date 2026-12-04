@@ -187,8 +187,14 @@
       const nextLanguage = /^pl(?:[-_]|$)/i.test(value?.language || '') ? 'pl' : 'en';
       const languageChanged = this._language !== nextLanguage;
       this._language = nextLanguage;
+      const themesChanged = !this._themeApplied || this._hass?.themes !== value?.themes;
       this._hass = value || null;
-      this.style.colorScheme = value?.themes?.darkMode ? 'dark' : 'light';
+      // Only a new HA themes object can change the scheme; ordinary state
+      // pushes reuse the same reference and must not touch styles.
+      if (themesChanged) {
+        this._themeApplied = true;
+        this.style.colorScheme = value?.themes?.darkMode ? 'dark' : 'light';
+      }
       this._admin = this._isAdmin();
       if (!this._hass || identityChanged) {
         this._epoch += 1;
@@ -257,7 +263,7 @@
         if (action === 'select-all') {
           this._selectedChanges = new Set((this._previewState?.findings || []).map((item) => item.change_id));
           this._confirmed = false;
-          this._render();
+          this._patchSelection();
         }
         if (action === 'clear-preview') this._clearPreview();
         if (action === 'dismiss-support') {
@@ -272,11 +278,19 @@
           input.checked ? this._selectedTargets.add(input.dataset.target) : this._selectedTargets.delete(input.dataset.target);
           this._clearPreview(false);
         }
+        // Selecting findings only changes the confirmation and Apply controls.
+        // Patch them in place so the findings list keeps its scroll position.
         if (input.matches('[data-change]')) {
           input.checked ? this._selectedChanges.add(input.dataset.change) : this._selectedChanges.delete(input.dataset.change);
           this._confirmed = false;
+          this._patchSelection();
+          return;
         }
-        if (input.matches('[data-confirm]')) this._confirmed = input.checked;
+        if (input.matches('[data-confirm]')) {
+          this._confirmed = input.checked;
+          this._patchSelection();
+          return;
+        }
         if (input.matches('[data-backup-select]')) {
           this._selectedBackup = input.value;
           this._restoreConfirmed = false;
@@ -573,18 +587,57 @@
         </section>`;
     }
 
+    _confirmText() {
+      const targets = [...this._selectedTargets].map((id) => this._t(LABELS[id] || id)).join(', ');
+      return this._t('I reviewed {count} selected findings for {targets}. Apply will revalidate source hashes and YAML, back up every target before any write, verify readback, and roll back the whole write set on failure.', { count: this._selectedChanges.size, targets });
+    }
+
+    _applyLabel() {
+      const count = this._selectedChanges.size;
+      return count ? this._t('Apply selected fixes: {count}', { count }) : this._t('Select findings to continue');
+    }
+
+    // Update only the controls that depend on the finding selection.
+    _patchSelection() {
+      const root = this.shadowRoot;
+      const apply = root?.querySelector('[data-action="apply"]');
+      const findings = root?.querySelector('.findings');
+      if (!apply || !findings) { this._render(); return; }
+      findings.querySelectorAll('input[data-change]').forEach((input) => {
+        input.checked = this._selectedChanges.has(input.dataset.change);
+      });
+      const confirm = root.querySelector('input[data-confirm]');
+      if (confirm) {
+        confirm.checked = this._confirmed;
+        const text = confirm.parentElement?.querySelector('span');
+        if (text) text.textContent = this._confirmText();
+      }
+      apply.textContent = this._applyLabel();
+      apply.disabled = !this._previewState || !this._selectedChanges.size || !this._confirmed || this._busy;
+      // The DOM no longer matches the last full render.
+      this._renderedHtml = null;
+    }
+
     _render() {
       if (!this.shadowRoot) return;
       const active = this.shadowRoot.activeElement;
+      // Keep the findings list where the user scrolled it, as long as it
+      // still shows the same preview. Restored synchronously below.
+      const findingsScroll = this.shadowRoot.querySelector('.findings')?.scrollTop || 0;
+      const scrollPreview = this._renderedPreviewId;
       this._unavailableOpen = this.shadowRoot.querySelector('[data-unavailable-targets]')?.open === true;
       const focusAttribute = ['data-section', 'data-action', 'data-target', 'data-change', 'data-confirm', 'data-backup-select', 'data-restore-confirm', 'data-unavailable-toggle'].find(key => active?.hasAttribute(key));
       const focusValue = focusAttribute ? active.getAttribute(focusAttribute) : null;
       const t = (message, values) => _esc(this._t(message, values));
       if (!this._hass) {
+        this._renderedHtml = null;
+        this._renderedPreviewId = null;
         this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><div class="loading">${t('Connecting to Home Assistant…')}</div></ha-card>`;
         return;
       }
       if (!this._isAdmin()) {
+        this._renderedHtml = null;
+        this._renderedPreviewId = null;
         this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><div class="permission"><span class="lock">${t('Restricted')}</span><h2>${t('Administrator access required')}</h2><p>${t('Encoding previews can inspect configuration metadata and fixes can write configuration files. This card does not use a reduced-permission fallback.')}</p></div></ha-card>`;
         return;
       }
@@ -596,9 +649,8 @@
       const reload = this._reloadDomains.length ? `<button class="secondary reload" data-action="reload" type="button" ${this._busy ? 'disabled' : ''}>${t('Reload {targets}', { targets: this._reloadTargets() })}</button>` : '';
       const notice = this._notice ? `<div class="notice ${_esc(this._notice.kind)}" role="status">${_esc(this._t(this._notice.message, this._notice.values))}</div>` : '';
       const preview = this._previewState;
-      const targetSummary = [...this._selectedTargets].map((id) => this._t(LABELS[id] || id)).join(', ');
       const confirmation = preview && (preview.findings || []).length ? `
-        <label class="confirm important"><input type="checkbox" data-confirm ${this._confirmed ? 'checked' : ''}><span>${t('I reviewed {count} selected findings for {targets}. Apply will revalidate source hashes and YAML, back up every target before any write, verify readback, and roll back the whole write set on failure.', { count: selectedCount, targets: targetSummary })}</span></label>` : '';
+        <label class="confirm important"><input type="checkbox" data-confirm ${this._confirmed ? 'checked' : ''}><span>${_esc(this._confirmText())}</span></label>` : '';
       const html = `
         <style>${this._styles()}</style>
         ${this._toolbar()}
@@ -618,12 +670,18 @@
             ${preview?.completeness === 'partial' ? `<div class="notice warning">${t('Preview is partial because one or more targets were unavailable or invalid UTF-8. Only visible findings can be selected.')}</div>` : ''}
             ${this._findingsMarkup()}
             ${confirmation}
-            <button class="primary" data-action="apply" type="button" ${!preview || !selectedCount || !this._confirmed || this._busy ? 'disabled' : ''}>${selectedCount ? t('Apply selected fixes: {count}', { count: selectedCount }) : t('Select findings to continue')}</button>
+            <button class="primary" data-action="apply" type="button" ${!preview || !selectedCount || !this._confirmed || this._busy ? 'disabled' : ''}>${_esc(this._applyLabel())}</button>
           </section>
           <div data-section-panel="recovery" ${activeTab && activeTab !== 'recovery' ? 'hidden' : ''}>${this._backupMarkup()}</div>
           ${this._isAdmin() && this._config.show_support !== false && !supportDismissed() ? ownDonateFooter((message) => this._t(message)) : ''}
         </ha-card>`;
+      // Nothing changed since the last full render: keep the live DOM.
+      if (html === this._renderedHtml) return;
+      this._renderedHtml = html;
       this.shadowRoot.innerHTML = html;
+      this._renderedPreviewId = preview?.preview_id || null;
+      const findingsList = this.shadowRoot.querySelector('.findings');
+      if (findingsList && findingsScroll && scrollPreview && scrollPreview === this._renderedPreviewId) findingsList.scrollTop = findingsScroll;
       if (focusAttribute) {
         const next = [...this.shadowRoot.querySelectorAll(`[${focusAttribute}]`)].find(control => control.getAttribute(focusAttribute) === focusValue);
         if (next && !next.disabled) {
@@ -681,7 +739,7 @@
       .success-empty { color:var(--primary-text-color); border:1px solid var(--success-color, #16855b); border-left-width:4px; border-radius:12px; }
       .confirm { margin:18px 0; cursor:pointer; color:var(--secondary-text-color); line-height:1.65; font-size:13.5px; }
       .confirm.important { border-color:color-mix(in srgb, var(--warning-color, #ed8b00) 45%, var(--divider-color)); background:color-mix(in srgb, var(--warning-color, #ed8b00) 8%, transparent); }
-      .notice { margin:18px; padding:15px 17px; border-radius:10px; line-height:1.65; font-size:13.5px; border:1px solid transparent; overflow-wrap:anywhere; }
+      .notice { margin:18px; padding:15px 17px; border-radius:10px; line-height:1.65; font-size:13.5px; border:1px solid transparent; overflow-wrap:break-word; }
       .reload-bar { margin:0 18px 18px; }
       .notice.error { color:var(--error-color, #b3261e); background:color-mix(in srgb, var(--error-color, #b3261e) 9%, transparent); border-color:color-mix(in srgb, var(--error-color, #b3261e) 25%, transparent); }
       .notice.success { color:var(--primary-text-color, #000); background:var(--card-background-color, #fff); border-color:var(--success-color, #16855b); }
@@ -705,7 +763,7 @@
 
       /* Family15: touch hitboxes without enlarging checkbox indicators. */
       :host button,:host select,:host input:not([type=checkbox]),:host textarea,:host summary,:host a[href] { min-height:44px !important;min-width:44px !important;max-width:100%; }
-      :host button,:host summary,:host a[href] { white-space:normal;overflow-wrap:anywhere; }
+      :host button,:host summary,:host a[href] { white-space:normal;overflow-wrap:break-word; }
       :host label:has(input[type=checkbox]) { min-height:44px;min-width:44px; }
       .donate a { display:inline-flex;align-items:center; }
       :host { container-type:inline-size;container-name:family-encoding;min-width:0; }
@@ -741,10 +799,22 @@
       });
     }
     setConfig(config) { this._config = {...(config || {})}; this._render(); }
-    set hass(value) { this._hass = value; this._render(); }
+    // Home Assistant pushes hass on every state change. Re-apply the controls
+    // only for the first hass or a language change, so values the user is
+    // changing are not reset; the scheme follows a new themes object only.
+    set hass(value) {
+      const first = !this._hass;
+      const languageChanged = this._isPl(this._hass) !== this._isPl(value);
+      const themesChanged = this._hass?.themes !== value?.themes;
+      this._hass = value;
+      if (first || languageChanged) this._render();
+      else if (themesChanged) this._applyScheme();
+    }
+    _isPl(hass) { return /^pl(?:[-_]|$)/i.test(hass?.language || ''); }
+    _applyScheme() { this.style.colorScheme = this._hass?.themes?.darkMode ? 'dark' : 'light'; }
     _render() {
-      const pl = /^pl(?:[-_]|$)/i.test(this._hass?.language || '');
-      this.style.colorScheme = this._hass?.themes?.darkMode ? 'dark' : 'light';
+      const pl = this._isPl(this._hass);
+      this._applyScheme();
       if (!this.shadowRoot.querySelector('input')) this.shadowRoot.innerHTML = `
         <style>
           :host {display:block;color:var(--primary-text-color);font:inherit;}
@@ -776,7 +846,7 @@
     _isPanel() { return true; }
   });
   window.customCards = window.customCards || [];
-  if (!window.customCards.some((card) => card.type === TAG)) {
+  if (!window.customCards.some((card) => card && card.type === TAG)) {
     window.customCards.push({ type: TAG, name: 'Encoding Fixer', description: 'Secure, local-only mojibake repair with verified backups.' });
   }
 })();

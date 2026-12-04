@@ -1,0 +1,18 @@
+scan:
+  fields:
+    targets:
+      required: false
+      example:
+        - automations
+        - entity_registry
+      selector:
+        select:
+          multiple: true
+          translation_key: scan_targets
+          options:
+            - configuration
+            - automations
+            - scripts
+            - scenes
+            - packages
+            - entity_registry

@@ -64,7 +64,8 @@ workflow remains loaded; a restart or unload clears that retry history.
   Assistant logs without configuration contents.
 - Non-administrators see an explanation and the card makes no privileged
   requests. There is no reduced-permission or legacy fallback.
-- Two diagnostic entities are disabled by default. To enable them, open
+- Three diagnostic entities are disabled by default. They are grouped under an
+  Encoding Fixer service device. To enable them, open
   Settings → Devices & services → Encoding Fixer → entities, select each
   diagnostic entity and enable it. Their states are available through Home
   Assistant to users with access to entity states and may be recorded according
@@ -76,15 +77,20 @@ workflow remains loaded; a restart or unload clears that retry history.
   count and completeness are stored locally and can survive a restart.
 - The last backup entity shows the timestamp of the latest eligible restorable
   backup, based on file modification time; it is unknown if none is available
-  or the inventory cannot be read. Neither entity exposes paths, file contents,
+  or the inventory cannot be read.
+- The `Mojibake found` binary sensor is on when the last completed scan found
+  something to repair (see [Automations](#automations-scan-action-binary-sensor-and-event)).
+- None of these entities exposes paths, file contents,
   finding details or approval tokens. Creating or restoring a backup and applying
   fixes remain separate administrator-only operations requiring review.
 
-**Dane diagnostyczne:** obie encje są domyślnie wyłączone. Włącz je w
+**Dane diagnostyczne:** trzy encje są domyślnie wyłączone. Włącz je w
 Ustawienia → Urządzenia i usługi → Encoding Fixer → encje. Ostatni podgląd
 pokazuje liczbę wyników i kompletność; `partial` oznacza tylko przebadaną część,
 więc również zero nie potwierdza poprawności całości. Ostatnia kopia pokazuje
 czas najnowszej kopii możliwej do przywrócenia; brak danych pozostaje nieznany.
+Czujnik binarny „Znaleziono błędy kodowania” jest włączony, gdy ostatnie
+skanowanie znalazło coś do naprawy.
 Agregat jest zapisywany lokalnie, a stany mogą trafić do Recorder. Encje nie
 zawierają ścieżek ani treści plików i nie uruchamiają naprawy.
 
@@ -161,6 +167,78 @@ Edytor wizualny pozwala wybrać sekcję początkową: cele, podgląd lub
 odzyskiwanie. Bez `default_tab` wszystkie sekcje pozostają widoczne jak
 wcześniej. Wybór sekcji dodaje nawigację i nie uruchamia podglądu, naprawy
 ani przywracania.
+
+## Automations: scan action, binary sensor and event
+
+Automations can check for mojibake without opening the card. Repairs are
+never automated: fixes are applied only in the card, after review and
+confirmation.
+
+**Action `ha_encoding_fixer.scan`** runs the same read-only scan as the
+card's preview. It changes nothing, creates no backup and stores no preview
+that could later be applied. The optional `targets` field limits the scan
+(`configuration`, `automations`, `scripts`, `scenes`, `packages`,
+`entity_registry`); without it everything is scanned. When a user calls it,
+that user must be an administrator; automations and scripts may call it.
+
+With `response_variable` it returns:
+
+- `found`, `total_findings`, `counts` (findings per target) and `kinds`
+  (`mojibake`, `bom`);
+- `locations`: up to 100 entries with `file` (relative to the configuration
+  folder) and `line`, or `entity_id` for an entity-registry name, and
+  `locations_truncated` when there are more;
+- `scanned_files`, `completeness` (`complete` or `partial`),
+  `skipped_targets` and `errors`.
+
+It never returns file contents, YAML lines or entity names. Unlike the card's
+preview, the response does contain file names and entity IDs, and automation
+traces store response variables, so keep that in mind before sending the
+locations to a notification service.
+
+**Binary sensor `Mojibake found`** (diagnostic, disabled by default) is on when
+the last completed scan found something to repair, off when it found nothing,
+and unknown before the first scan. Both the action and a preview in the card
+count as a scan, and the state covers only the targets that scan included.
+After you apply fixes in the card it stays on until the next scan.
+
+**Event `ha_encoding_fixer_scan_completed`** fires after every completed scan
+with counts only: `source` (`service` or `card`), `target_ids`, `found`,
+`total_findings`, `counts` and `completeness`.
+
+Example: scan every Sunday night and notify when something is found.
+
+```yaml
+- alias: Weekly encoding check
+  triggers:
+    - trigger: time
+      at: "03:30:00"
+  conditions:
+    - condition: time
+      weekday: sun
+  actions:
+    - action: ha_encoding_fixer.scan
+      response_variable: scan
+    - if:
+        - condition: template
+          value_template: "{{ scan.found }}"
+      then:
+        - action: persistent_notification.create
+          data:
+            title: Encoding Fixer
+            message: >-
+              Found {{ scan.total_findings }} encoding problems
+              ({% for target, count in scan.counts.items() if count %}{{ target }}: {{ count }}{% if not loop.last %}, {% endif %}{% endfor %}).
+              Open Encoding Fixer to review and repair them.
+```
+
+**Automatyzacje:** akcja `ha_encoding_fixer.scan` uruchamia to samo skanowanie
+bez zapisu co podgląd w karcie i zwraca liczby oraz do 100 miejsc (plik i
+wiersz albo identyfikator encji), nigdy treść plików. Wywołanie przez
+użytkownika wymaga administratora. Czujnik binarny „Znaleziono błędy
+kodowania” (domyślnie wyłączony) i zdarzenie `ha_encoding_fixer_scan_completed`
+(tylko liczby) aktualizują się po każdym skanowaniu, także po podglądzie w
+karcie. Naprawa odbywa się wyłącznie w karcie.
 
 ## Backups and restore
 

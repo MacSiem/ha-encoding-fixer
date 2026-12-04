@@ -11,6 +11,7 @@ from homeassistant.const import Platform
 from .const import (
     DATA_FRONTEND_REGISTERED,
     DATA_PANEL_REGISTERED,
+    DATA_SERVICES_REGISTERED,
     DATA_WORKFLOW,
     DATA_WS_REGISTERED,
     DOMAIN,
@@ -23,9 +24,12 @@ from .frontend import (
     async_unregister_panel,
 )
 from .diagnostics import Diagnostics
+from .services import async_register_services, async_unregister_services
 from .websocket_api import EncodingFixerWorkflow, async_register_commands
 
 _LOGGER = logging.getLogger(__name__)
+
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -36,11 +40,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     bucket[entry.entry_id] = {"diagnostics": diagnostics}
     if DATA_WORKFLOW not in bucket:
         bucket[DATA_WORKFLOW] = EncodingFixerWorkflow(hass, diagnostics)
-    await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     if not bucket.get(DATA_WS_REGISTERED):
         async_register_commands(hass)
         bucket[DATA_WS_REGISTERED] = True
+    if not bucket.get(DATA_SERVICES_REGISTERED):
+        async_register_services(hass)
+        bucket[DATA_SERVICES_REGISTERED] = True
 
     if not bucket.get(DATA_FRONTEND_REGISTERED):
         await async_register_static(hass)
@@ -55,7 +62,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload the config entry."""
     bucket = hass.data.get(DOMAIN, {})
-    if not await hass.config_entries.async_unload_platforms(entry, [Platform.SENSOR]):
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
     bucket.pop(entry.entry_id, None)
     loaded_entry_ids = {
@@ -65,6 +72,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         not in {
             DATA_FRONTEND_REGISTERED,
             DATA_PANEL_REGISTERED,
+            DATA_SERVICES_REGISTERED,
             DATA_WS_REGISTERED,
             DATA_WORKFLOW,
         }
@@ -78,6 +86,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await service.async_close()
         if bucket.get(DATA_WORKFLOW) is service:
             bucket.pop(DATA_WORKFLOW, None)
+        if bucket.pop(DATA_SERVICES_REGISTERED, False):
+            async_unregister_services(hass)
         if bucket.pop(DATA_PANEL_REGISTERED, False):
             async_unregister_panel(hass)
         if bucket.pop(DATA_FRONTEND_REGISTERED, False):

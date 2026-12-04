@@ -409,6 +409,11 @@ def _target_id(relative_path: str) -> str:
     raise ValueError("file is not in catalog")
 
 
+def target_id_for_path(relative_path: str) -> str:
+    """Return the catalog target that owns an allowlisted relative path."""
+    return _target_id(relative_path)
+
+
 def _public_file_ref(relative_path: str) -> str:
     """Return only the logical target; never a path-derived identifier."""
     return _target_id(relative_path)

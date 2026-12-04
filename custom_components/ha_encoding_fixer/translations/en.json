@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Encoding Fixer",
-        "description": "Set up Encoding Fixer. No options are required. Two diagnostic sensors are disabled by default for privacy. If enabled, the preview count and completeness and the backup time are visible to Home Assistant users and may be recorded."
+        "description": "Set up Encoding Fixer. No options are required. Three diagnostic entities are disabled by default for privacy. If enabled, the preview count and completeness, whether the last scan found mojibake, and the backup time are visible to Home Assistant users and may be recorded."
       }
     },
     "abort": {
@@ -12,6 +12,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "mojibake_found": {
+        "name": "Mojibake found"
+      }
+    },
     "sensor": {
       "last_preview": {
         "name": "Last preview proposals"
@@ -25,6 +30,38 @@
     "legacy_card_resource": {
       "title": "An older Encoding Fixer card replaces the bundled card",
       "description": "Dashboards load the Encoding Fixer card from `{url}` instead of the card bundled with this integration (`{bundled}`). That copy may be older than the integration and is not updated with it. Remove that entry in Settings → Dashboards → ⋮ → Resources (and remove the HACS dashboard download if you installed one), then reload the browser. The Encoding Fixer sidebar panel always uses the bundled card."
+    }
+  },
+  "services": {
+    "scan": {
+      "name": "Scan for mojibake",
+      "description": "Runs the same read-only scan as the card's preview and returns counts and locations (file and line, or entity ID) without file contents. Nothing is changed: fixes are applied only in the card. Requires an administrator when called by a user.",
+      "fields": {
+        "targets": {
+          "name": "Targets",
+          "description": "What to scan. Leave empty to scan everything."
+        }
+      }
+    }
+  },
+  "selector": {
+    "scan_targets": {
+      "options": {
+        "configuration": "Configuration",
+        "automations": "Automations",
+        "scripts": "Scripts",
+        "scenes": "Scenes",
+        "packages": "Packages",
+        "entity_registry": "Entity registry"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_target_selection": {
+      "message": "Select at least one available target."
+    },
+    "scan_failed": {
+      "message": "The scan could not be completed safely. Check the Home Assistant log and try again."
     }
   }
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.3.0 (Unreleased)
+
+- Selecting or clearing findings no longer jumps the findings list back to the top, and other changes in the card keep its scroll position.
+- The card editor no longer resets the option you are changing whenever Home Assistant updates.
+- New `ha_encoding_fixer.scan` action for automations: it runs the same read-only scan as the card's preview and returns counts and locations (file and line, or entity ID), never file contents. Fixes are still applied only in the card. A user calling it must be an administrator.
+- New diagnostic binary sensor "Mojibake found" (disabled by default) and a `ha_encoding_fixer_scan_completed` event with counts only, both updated after every scan.
+- Encoding Fixer entities are grouped under an Encoding Fixer device.
+- Messages and button labels wrap between words on narrow screens instead of breaking mid-word.
+
 ## 6.2.0 (2026-12-04)
 
 - Keep only the 10 newest repair backups. Older backups are removed after a successful repair or restore; the backups that operation used are always kept, and a backup folder with unexpected content is never removed.
@@ -10,7 +19,7 @@
 - More than 2000 findings no longer block the preview: the first 2000 are offered with the total count. Apply them, then create a new preview for the rest.
 - Warning and success messages are easier to read, and on a phone the findings list has its own scroll area.
 
-## 6.1.0 (Unreleased)
+## 6.1.0 (2026-11-27)
 
 - Refresh the cache version of legacy stock dashboard resources on upgrade so the current card loads after a browser reload. For release rollback, restore a full pre-upgrade configuration and component snapshot with Home Assistant stopped.
 

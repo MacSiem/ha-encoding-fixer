@@ -123,9 +123,18 @@ class _Config:
         return str(self.root / relative_path) if relative_path else str(self.root)
 
 
+class _Bus:
+    def __init__(self) -> None:
+        self.events: list[tuple[str, dict]] = []
+
+    def async_fire(self, event_type: str, event_data: dict | None = None) -> None:
+        self.events.append((event_type, dict(event_data or {})))
+
+
 class _Hass:
     def __init__(self, root: Path) -> None:
         self.config = _Config(root)
+        self.bus = _Bus()
 
 
 class ContainmentTests(unittest.TestCase):

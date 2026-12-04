@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Encoding Fixer",
-        "description": "Skonfiguruj Encoding Fixer. Opcje nie są wymagane. Dwa czujniki diagnostyczne są domyślnie wyłączone dla prywatności. Po włączeniu liczba propozycji i kompletność podglądu oraz czas kopii są widoczne dla użytkowników Home Assistant i mogą być zapisywane."
+        "description": "Skonfiguruj Encoding Fixer. Opcje nie są wymagane. Trzy encje diagnostyczne są domyślnie wyłączone dla prywatności. Po włączeniu liczba propozycji i kompletność podglądu, informacja, czy ostatnie skanowanie znalazło błędy kodowania, oraz czas kopii są widoczne dla użytkowników Home Assistant i mogą być zapisywane."
       }
     },
     "abort": {
@@ -12,6 +12,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "mojibake_found": {
+        "name": "Znaleziono błędy kodowania"
+      }
+    },
     "sensor": {
       "last_preview": {
         "name": "Propozycje ostatniego podglądu"
@@ -25,6 +30,38 @@
     "legacy_card_resource": {
       "title": "Starsza karta Encoding Fixer zastępuje kartę z integracji",
       "description": "Pulpity wczytują kartę Encoding Fixer z `{url}` zamiast karty dołączonej do tej integracji (`{bundled}`). Ta kopia może być starsza od integracji i nie aktualizuje się razem z nią. Usuń ten wpis w Ustawienia → Pulpity → ⋮ → Zasoby (oraz pobranie z HACS jako karty pulpitu, jeśli je zainstalowano), a następnie odśwież przeglądarkę. Panel Encoding Fixer na pasku bocznym zawsze używa karty z integracji."
+    }
+  },
+  "services": {
+    "scan": {
+      "name": "Skanuj w poszukiwaniu błędów kodowania",
+      "description": "Uruchamia to samo skanowanie bez zapisu co podgląd w karcie i zwraca liczby oraz miejsca (plik i wiersz albo identyfikator encji) bez treści plików. Niczego nie zmienia: poprawki można zastosować tylko w karcie. Wywołanie przez użytkownika wymaga uprawnień administratora.",
+      "fields": {
+        "targets": {
+          "name": "Cele",
+          "description": "Co skanować. Pozostaw puste, aby przeskanować wszystko."
+        }
+      }
+    }
+  },
+  "selector": {
+    "scan_targets": {
+      "options": {
+        "configuration": "Konfiguracja",
+        "automations": "Automatyzacje",
+        "scripts": "Skrypty",
+        "scenes": "Sceny",
+        "packages": "Pakiety",
+        "entity_registry": "Rejestr encji"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_target_selection": {
+      "message": "Wybierz co najmniej jeden dostępny cel."
+    },
+    "scan_failed": {
+      "message": "Nie udało się bezpiecznie ukończyć skanowania. Sprawdź log Home Assistant i spróbuj ponownie."
     }
   }
 }

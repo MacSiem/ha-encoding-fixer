@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
 from .diagnostics import latest_restorable_backup
+from .entity import device_info
 
 SCAN_INTERVAL = timedelta(seconds=30)
 
@@ -28,6 +29,7 @@ class PreviewSensor(SensorEntity):
 
     def __init__(self, entry_id, diagnostics) -> None:
         self._attr_unique_id = f"{entry_id}_last_preview"
+        self._attr_device_info = device_info(entry_id)
         self._diagnostics = diagnostics
 
     @property
@@ -52,6 +54,7 @@ class BackupSensor(SensorEntity):
 
     def __init__(self, entry_id) -> None:
         self._attr_unique_id = f"{entry_id}_last_backup"
+        self._attr_device_info = device_info(entry_id)
         self._attr_native_value = None
 
     async def async_update(self) -> None:

@@ -104,6 +104,43 @@ def build_file_preview(
     }
 
 
+def build_file_scan(
+    config_root: Path,
+    target_ids: list[str] | None,
+) -> dict[str, Any]:
+    """Run the preview's read-only file scan and keep only locations.
+
+    Returned locations name the file relative to the configuration folder,
+    the line and the finding kind. File contents never leave this function.
+    """
+    try:
+        scan = scanner.scan_config_files(
+            config_root,
+            target_ids,
+            include_sensitive=True,
+        )
+    except (OSError, ValueError) as err:
+        raise WorkflowError("invalid_target_selection") from err
+    return {
+        "locations": [
+            {
+                "target_id": scanner.target_id_for_path(str(change["file"])),
+                "file": str(change["file"]),
+                "line": int(change.get("line") or 0),
+                "kind": str(change.get("kind") or "mojibake"),
+            }
+            for change in scan["changes"]
+        ],
+        "errors": [
+            {"target_id": str(item["target_id"]), "error": str(item["error"])}
+            for item in scan["errors"]
+        ],
+        "scanned_files": int(scan["scanned_files"]),
+        "completeness": scan["completeness"],
+        "skipped_targets": list(scan["skipped_targets"]),
+    }
+
+
 def prepare_file_transaction(
     hass: Any,
     preview: dict[str, Any],
