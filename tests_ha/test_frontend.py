@@ -8,6 +8,8 @@ import pytest
 
 from homeassistant.components import frontend
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -210,3 +212,40 @@ async def test_yaml_fallback_unregisters_and_reload_restores_only_owned_url(hass
     assert f"{CARD_URL}?v={VERSION}" in hass.data[frontend.DATA_EXTRA_MODULE_URL].urls
     await async_unregister_card(hass)
     assert hass.data[frontend.DATA_EXTRA_MODULE_URL].urls == {"/foreign.js"}
+
+
+async def test_foreign_hacs_copy_raises_repairs_issue_until_unload(hass: HomeAssistant) -> None:
+    """Audit 2026-12-04 P2: an older HACS card copy is reported in Repairs."""
+    assert await async_setup_component(hass, "lovelace", {})
+    resources = hass.data["lovelace"].resources
+    await resources.async_load()
+    resources.loaded = True
+    hacs_url = "/hacsfiles/ha-encoding-fixer/ha-encoding-fixer.js?hacstag=1"
+    await resources.async_create_item({"res_type": "module", "url": hacs_url})
+    entry = await _setup(hass)
+
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "legacy_card_resource")
+    assert issue is not None
+    assert issue.severity == ir.IssueSeverity.WARNING
+    assert issue.is_fixable is False
+    assert issue.translation_key == "legacy_card_resource"
+    assert issue.translation_placeholders["url"] == "/hacsfiles/ha-encoding-fixer/ha-encoding-fixer.js"
+    assert [item["url"] for item in resources.async_items()] == [hacs_url]
+    for language in ("en", "pl"):
+        strings = await async_get_translations(hass, language, "issues", [DOMAIN])
+        prefix = f"component.{DOMAIN}.issues.legacy_card_resource"
+        assert strings[f"{prefix}.title"]
+        assert "{url}" in strings[f"{prefix}.description"]
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "legacy_card_resource") is None
+
+
+async def test_bundled_or_stock_resource_has_no_repairs_issue(hass: HomeAssistant) -> None:
+    await _setup(hass)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "legacy_card_resource") is None
+
+    resources = hass.data["lovelace"].resources
+    await resources.async_create_item({"res_type": "module", "url": CARD_URL})
+    assert await encoding_frontend.async_register_card(hass) == "existing_resource"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "legacy_card_resource") is None

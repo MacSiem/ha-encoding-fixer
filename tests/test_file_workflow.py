@@ -85,8 +85,22 @@ def _load_websocket_module():
     entity_registry = types.ModuleType("homeassistant.helpers.entity_registry")
     entity_registry.async_get = lambda hass: hass.registry
     helpers.entity_registry = entity_registry
+    issue_registry = types.ModuleType("homeassistant.helpers.issue_registry")
+    issue_registry.issues = {}
+    issue_registry.IssueSeverity = types.SimpleNamespace(WARNING="warning")
+
+    def async_create_issue(_hass, domain, issue_id, **kwargs):
+        issue_registry.issues[(domain, issue_id)] = kwargs
+
+    def async_delete_issue(_hass, domain, issue_id):
+        issue_registry.issues.pop((domain, issue_id), None)
+
+    issue_registry.async_create_issue = async_create_issue
+    issue_registry.async_delete_issue = async_delete_issue
+    helpers.issue_registry = issue_registry
     sys.modules.update(
         {
+            "homeassistant.helpers.issue_registry": issue_registry,
             "homeassistant": homeassistant,
             "homeassistant.components": components,
             "homeassistant.components.websocket_api": websocket_stub,
