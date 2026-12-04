@@ -34,6 +34,7 @@ class FrontendLifecycleTests(unittest.TestCase):
         panel = types.ModuleType("homeassistant.components.panel_custom")
         http = types.ModuleType("homeassistant.components.http")
         http.StaticPathConfig = object
+        http.HomeAssistantView = object
         sys.modules["homeassistant.components.frontend"] = frontend
         sys.modules["homeassistant.components.panel_custom"] = panel
         sys.modules["homeassistant.components.http"] = http
@@ -93,6 +94,7 @@ class FrontendLifecycleTests(unittest.TestCase):
         panel = types.ModuleType("homeassistant.components.panel_custom")
         http = types.ModuleType("homeassistant.components.http")
         http.StaticPathConfig = object
+        http.HomeAssistantView = object
         sys.modules["homeassistant.components.frontend"] = frontend
         sys.modules["homeassistant.components.panel_custom"] = panel
         sys.modules["homeassistant.components.http"] = http

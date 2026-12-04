@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from homeassistant.components import frontend, panel_custom
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
@@ -19,11 +19,11 @@ from .const import (
     CARD_ELEMENT,
     CARD_FILENAME,
     CARD_URL,
+    CARD_URL_PATH,
     DOMAIN,
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL_PATH,
-    STATIC_URL_BASE,
     VERSION,
 )
 
@@ -34,6 +34,28 @@ DATA_EXTRA_URL = "ha_encoding_fixer_extra_url"
 DATA_OWNERSHIP = "ha_encoding_fixer_frontend_ownership"
 OWNERSHIP_KEY = "ha_encoding_fixer.frontend"
 LEGACY_CARD_ISSUE = "legacy_card_resource"
+# The current versioned URL changes with every release, so browsers may keep
+# it. Any other URL (legacy ``?v=`` values, no version) must revalidate so an
+# upgrade is never hidden behind a stale cached module.
+CACHE_VERSIONED = "public, max-age=31536000, immutable"
+CACHE_REVALIDATE = "no-cache"
+
+
+class CardView(HomeAssistantView):
+    """Serve the bundled card file from its fixed package path."""
+
+    url = CARD_URL_PATH
+    name = "ha_encoding_fixer:card"
+    requires_auth = False
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    async def get(self, request: Any) -> Any:
+        from aiohttp import web  # noqa: PLC0415 - provided by Home Assistant
+
+        cache = CACHE_VERSIONED if request.query.get("v") == VERSION else CACHE_REVALIDATE
+        return web.FileResponse(self._path, headers={"Cache-Control": cache})
 
 
 class _ResourceOwnership:
@@ -134,15 +156,13 @@ def versioned_card_url() -> str:
 
 
 async def async_register_static(hass: HomeAssistant) -> None:
-    """Serve custom_components/ha_encoding_fixer/www once per HA run."""
+    """Serve the bundled card once per HA run."""
     if hass.data.get(DATA_STATIC):
         return
     www = Path(__file__).parent / "www"
     if not await hass.async_add_executor_job((www / CARD_FILENAME).is_file):
         raise FileNotFoundError(f"Bundled Encoding Fixer card missing: {CARD_FILENAME}")
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(STATIC_URL_BASE, str(www), cache_headers=False)]
-    )
+    hass.http.register_view(CardView(www / CARD_FILENAME))
     hass.data[DATA_STATIC] = True
 
 

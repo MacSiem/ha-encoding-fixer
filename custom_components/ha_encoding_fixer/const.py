@@ -14,7 +14,6 @@ CARD_FILENAME = "ha-encoding-fixer-card.js"
 CARD_PACKAGE_DIR = "www"
 CARD_URL_PATH = f"/{DOMAIN}/{CARD_FILENAME}"
 CARD_URL = CARD_URL_PATH
-STATIC_URL_BASE = f"/{DOMAIN}"
 CARD_ELEMENT = "ha-encoding-fixer-panel"
 PANEL_URL_PATH = "ha-encoding-fixer"
 PANEL_TITLE = "Encoding Fixer"
