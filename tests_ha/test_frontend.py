@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -271,6 +272,17 @@ async def test_versioned_card_url_is_cacheable_and_legacy_urls_revalidate(
         assert response.status == 200
         assert await response.read() == bundled.read_bytes()
         assert response.headers["Cache-Control"] == "no-cache"
+
+    # A replaced file (update waiting for a restart) must not be cached
+    # under the version that is still loaded.
+    view_identity = bundled.stat()
+    os.utime(bundled, ns=(view_identity.st_atime_ns, view_identity.st_mtime_ns + 1_000_000_000))
+    try:
+        response = await client.get(encoding_frontend.versioned_card_url())
+        assert response.status == 200
+        assert response.headers["Cache-Control"] == "no-cache"
+    finally:
+        os.utime(bundled, ns=(view_identity.st_atime_ns, view_identity.st_mtime_ns))
 
     # Only the bundled card is served; no other package file is reachable.
     for url in ("/ha_encoding_fixer/manifest.json", "/ha_encoding_fixer/www/ha-encoding-fixer-card.js"):

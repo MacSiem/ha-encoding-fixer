@@ -48,13 +48,22 @@ class CardView(HomeAssistantView):
     name = "ha_encoding_fixer:card"
     requires_auth = False
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, hass: HomeAssistant, path: Path, identity: tuple[int, int]) -> None:
+        self._hass = hass
         self._path = path
+        # File identity when this version was loaded. If the file is replaced
+        # (for example an update waiting for a restart), the old version URL
+        # must not be cached with the new content.
+        self._identity = identity
 
     async def get(self, request: Any) -> Any:
         from aiohttp import web  # noqa: PLC0415 - provided by Home Assistant
 
-        cache = CACHE_VERSIONED if request.query.get("v") == VERSION else CACHE_REVALIDATE
+        cache = CACHE_REVALIDATE
+        if request.query.get("v") == VERSION:
+            info = await self._hass.async_add_executor_job(self._path.stat)
+            if (info.st_size, info.st_mtime_ns) == self._identity:
+                cache = CACHE_VERSIONED
         return web.FileResponse(self._path, headers={"Cache-Control": cache})
 
 
@@ -162,7 +171,10 @@ async def async_register_static(hass: HomeAssistant) -> None:
     www = Path(__file__).parent / "www"
     if not await hass.async_add_executor_job((www / CARD_FILENAME).is_file):
         raise FileNotFoundError(f"Bundled Encoding Fixer card missing: {CARD_FILENAME}")
-    hass.http.register_view(CardView(www / CARD_FILENAME))
+    info = await hass.async_add_executor_job((www / CARD_FILENAME).stat)
+    hass.http.register_view(
+        CardView(hass, www / CARD_FILENAME, (info.st_size, info.st_mtime_ns))
+    )
     hass.data[DATA_STATIC] = True
 
 
