@@ -1083,3 +1083,81 @@ class BackupRetentionTests(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 backup.prune_backups(hass, 0)
+
+
+class ActivationAdviceTests(unittest.TestCase):
+    """Audit 2026-12-04 P2: offer reload instead of restart where possible."""
+
+    def _apply(self, files: dict[str, str], targets: list[str]) -> dict:
+        websocket_module = _load_websocket_module()
+        with tempfile.TemporaryDirectory() as root_name:
+            root = Path(root_name)
+            for name, text in files.items():
+                (root / name).write_text(text, encoding="utf-8")
+            hass = _ExecutorHass(root, websocket_module)
+            service = websocket_module.EncodingFixerWorkflow(hass)
+            connection = types.SimpleNamespace(
+                user=types.SimpleNamespace(id="admin-1", is_admin=True)
+            )
+
+            async def scenario() -> dict:
+                preview = await service.async_preview(connection, targets)
+                return await service.async_apply(
+                    connection,
+                    preview["preview_id"],
+                    [item["change_id"] for item in preview["findings"]],
+                    "operation-activation-123456",
+                )
+
+            return asyncio.run(scenario())
+
+    def test_automations_only_offers_reload_not_restart(self) -> None:
+        result = self._apply(
+            {"automations.yaml": "- alias: WÅ‚Ä…cznik\n"}, ["automations"]
+        )
+        self.assertFalse(result["restart_recommended"])
+        self.assertEqual(result["reload_domains"], ["automation"])
+
+    def test_scripts_and_scenes_offer_both_reloads(self) -> None:
+        result = self._apply(
+            {
+                "scripts.yaml": "demo:\n  alias: WÅ‚Ä…cznik\n",
+                "scenes.yaml": "- name: WÅ‚Ä…cznik\n",
+            },
+            ["scripts", "scenes"],
+        )
+        self.assertFalse(result["restart_recommended"])
+        self.assertEqual(result["reload_domains"], ["scene", "script"])
+
+    def test_configuration_change_still_recommends_restart(self) -> None:
+        result = self._apply(
+            {
+                "configuration.yaml": "name: WÅ‚Ä…cznik\n",
+                "automations.yaml": "- alias: WÅ‚Ä…cznik\n",
+            },
+            ["configuration", "automations"],
+        )
+        self.assertTrue(result["restart_recommended"])
+        self.assertEqual(result["reload_domains"], [])
+
+    def test_restore_of_reloadable_file_offers_reload(self) -> None:
+        websocket_module = _load_websocket_module()
+        with tempfile.TemporaryDirectory() as root_name:
+            root = Path(root_name)
+            (root / "automations.yaml").write_text("- alias: Now\n", encoding="utf-8")
+            folder = root / backup.BACKUP_DIR_NAME / "20261201-000000"
+            folder.mkdir(parents=True)
+            (folder / "automations.yaml").write_text("- alias: Before\n", encoding="utf-8")
+            hass = _ExecutorHass(root, websocket_module)
+            service = websocket_module.EncodingFixerWorkflow(hass)
+            connection = types.SimpleNamespace(
+                user=types.SimpleNamespace(id="admin-1", is_admin=True)
+            )
+            result = asyncio.run(
+                service.async_restore(
+                    connection, "20261201-000000", "operation-restore-activation", True
+                )
+            )
+            self.assertFalse(result["restart_recommended"])
+            self.assertEqual(result["reload_domains"], ["automation"])
+            self.assertEqual((root / "automations.yaml").read_text(), "- alias: Before\n")
