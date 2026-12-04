@@ -176,6 +176,12 @@ restored by the card while Home Assistant is running, because the in-memory
 registry could overwrite it. Such a backup is marked as offline-recovery-only
 and should be used only with Home Assistant stopped.
 
+After each successful apply or restore, Encoding Fixer keeps the 10 newest
+backup directories and removes older ones. The backups used by that operation
+are always kept. A directory containing anything other than regular backup
+files from the allowlist (for example a symlink or a file you added) is never
+removed automatically.
+
 Backups can contain configuration and should be protected with the same file
 permissions and retention policy as the Home Assistant configuration itself.
 Encoding Fixer creates its backup root and operation directories with
