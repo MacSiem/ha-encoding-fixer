@@ -1,6 +1,6 @@
 # Changelog
 
-## 6.3.0 (Unreleased)
+## 6.3.0 (2026-12-05)
 
 - Selecting or clearing findings no longer jumps the findings list back to the top, and other changes in the card keep its scroll position.
 - The card editor no longer resets the option you are changing whenever Home Assistant updates.
