@@ -64,6 +64,14 @@ workflow remains loaded; a restart or unload clears that retry history.
   Assistant logs without configuration contents.
 - Non-administrators see an explanation and the card makes no privileged
   requests. There is no reduced-permission or legacy fallback.
+- Without the integration, the card's read-only check uses only Home
+  Assistant's own read commands for administrators (`config/entity_registry/list`,
+  `config/device_registry/list`, `config/area_registry/list`,
+  `lovelace/resources`, `lovelace/dashboards/list`, `lovelace/config`) and only
+  after an administrator starts it. The names stay in the browser and nothing
+  is written. The one-time note about the integration uses
+  `persistent_notification/get` and `persistent_notification.create`; whether
+  the note was closed or sent is remembered in this browser.
 - Three diagnostic entities are disabled by default. They are grouped under an
   Encoding Fixer service device. To enable them, open
   Settings → Devices & services → Encoding Fixer → entities, select each
@@ -132,7 +140,7 @@ Requires Home Assistant 2025.2 or newer.
 as an **Integration**, restart Home Assistant and add **Encoding Fixer** in
 Settings → Devices & services. (Where HACS lists it as a **Dashboard**, the card
 is ready after a browser reload; previews, repairs and backups need the
-integration, see the end of the next section.) If HACS does not list it, add
+integration, see [Move to the integration](#move-to-the-integration).) If HACS does not list it, add
 `https://github.com/MacSiem/ha-encoding-fixer` under HACS → menu → Custom
 repositories as an **Integration** first. Open **Encoding Fixer** in the sidebar
 as an administrator, or add the dashboard card below.
@@ -146,8 +154,13 @@ copy the folder `custom_components/ha_encoding_fixer` to
 
 - **Installed earlier from HACS as a Dashboard (card only, up to 4.1)?** That
   entry keeps working and keeps getting updates in HACS as before. Since 5.0
-  the card does its previews, repairs and backups through the integration; on
-  its own the card says so in one line and changes nothing.
+  the card does its previews, repairs and backups through the integration. On
+  its own (since 6.4) an administrator can check entity, device and area names,
+  dashboard resources and the titles in storage dashboards read-only and see
+  each fix as "before → after"; the card changes nothing. Administrators also
+  see a short note that can be closed, and once per minor version one Home
+  Assistant notification, about [moving to the integration](#move-to-the-integration).
+  Household members see neither and the card sends nothing for them.
 - **Adding the integration next to that entry** needs no further steps (how: see
   the last paragraph of this section). When both are installed, the card loads
   from exactly one of them – the newer copy, and the integration's copy when
@@ -157,16 +170,43 @@ copy the folder `custom_components/ha_encoding_fixer` to
 - **YAML-managed resources** are never edited. The integration adds the card as
   a frontend module only when your resources do not list a copy that can load.
   To list the integration's copy yourself, use
-  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.3.1` with `type: module`.
+  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.4.0` with `type: module`.
 - Removing or disabling the integration hands the card back to the Dashboard
   entry, if it is still installed.
 
-HACS keeps an installed entry in its category. To add the integration next to a
-Dashboard entry, copy `custom_components/ha_encoding_fixer` as described above,
-restart Home Assistant and add the integration. Only if you deliberately want
-the Dashboard entry itself to become an Integration entry: remove it in HACS,
-restart, download Encoding Fixer as an Integration, restart again and add the
-integration. Your cards keep their settings.
+How to add the integration to a Dashboard entry: see
+[Move to the integration](#move-to-the-integration).
+
+### Move to the integration
+
+Further development and support continue in the integration; the card on its
+own gets fixes only. On its own the card can only check names read-only. Only
+the integration provides:
+
+- repairs with a dated backup, verification of the result and automatic
+  rollback, for entity-registry names and YAML files;
+- a check of YAML files: `configuration.yaml`, automations, scripts, scenes and
+  packages;
+- restoring a backup;
+- the `ha_encoding_fixer.scan` action for automations, the diagnostic sensors
+  and the `ha_encoding_fixer_scan_completed` event;
+- the Encoding Fixer sidebar panel.
+
+HACS keeps an installed entry in its category, so the Dashboard entry cannot
+download the integration itself:
+
+1. In HACS, open Encoding Fixer and remove the **Dashboard** entry.
+2. Restart Home Assistant. HACS (or Marketplace) now lists Encoding Fixer as an
+   **Integration**; download it there.
+3. Restart Home Assistant again and add **Encoding Fixer** in Settings →
+   Devices & services → Add integration.
+4. Reload the browser.
+
+You do not copy files or edit resources: the integration adds the card to your
+dashboards by itself, and your cards keep their configuration. Between steps 1
+and 3 the cards show an error ("Custom element doesn't exist"). Without HACS,
+copy `custom_components/ha_encoding_fixer` from the source archive as described
+under *Installation* instead of steps 1–2; the Dashboard entry can then stay.
 
 ### Przy aktualizacji nic nie trzeba robić
 
@@ -174,12 +214,18 @@ integration. Your cards keep their settings.
 jako **Integration**, uruchom Home Assistant ponownie i dodaj **Encoding Fixer**
 w Ustawienia → Urządzenia oraz usługi. (Tam, gdzie HACS pokazuje go jako
 **Dashboard**, karta jest gotowa po odświeżeniu przeglądarki; podgląd, naprawy i
-kopie zapasowe wymagają integracji, patrz niżej.)
+kopie zapasowe wymagają integracji, patrz
+[Przejście na integrację](#przejście-na-integrację).)
 
 - **Instalacja z HACS jako Dashboard (sama karta, do 4.1)?** Ten wpis działa
   dalej i jak dotąd dostaje aktualizacje w HACS. Od 5.0 karta wykonuje podgląd,
-  naprawy i kopie zapasowe przez integrację; bez niej pokazuje to w jednej linii
-  i niczego nie zmienia.
+  naprawy i kopie zapasowe przez integrację. Bez niej (od 6.4) administrator
+  może sprawdzić tylko do odczytu nazwy encji, urządzeń i obszarów, zasoby
+  dashboardów i tytuły w dashboardach zapisanych w Home Assistant i zobaczyć
+  każdą poprawkę jako „przed → po”; karta niczego nie zmienia. Administrator
+  widzi też krótką, zamykaną informację i raz na wersję minor jedno
+  powiadomienie Home Assistant o [przejściu na integrację](#przejście-na-integrację).
+  Domownik nie widzi żadnej z nich, a karta nic dla niego nie wysyła.
 - **Dodanie integracji obok tego wpisu** nie wymaga dalszych kroków (jak: ostatni
   akapit tej sekcji). Gdy zainstalowane są obie, karta ładuje się z dokładnie
   jednej – nowszej kopii, a przy tej samej wersji z kopii integracji – i
@@ -189,16 +235,42 @@ kopie zapasowe wymagają integracji, patrz niżej.)
 - **Zasoby zarządzane w YAML** nie są edytowane. Integracja dodaje kartę jako
   moduł frontendu tylko wtedy, gdy zasoby nie wskazują działającej kopii.
   Kopię integracji możesz wpisać sam:
-  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.3.1` z `type: module`.
+  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.4.0` z `type: module`.
 - Usunięcie lub wyłączenie integracji oddaje kartę wpisowi Dashboard, jeśli jest
   zainstalowany.
 
-HACS trzyma zainstalowany wpis w jego kategorii. Aby dodać integrację obok wpisu
-Dashboard, skopiuj `custom_components/ha_encoding_fixer` jak wyżej, uruchom HA
-ponownie i dodaj integrację. Tylko jeśli celowo chcesz, by sam wpis Dashboard
-stał się wpisem Integration: usuń go w HACS, uruchom HA ponownie, pobierz
-Encoding Fixer jako Integration, uruchom HA ponownie i dodaj integrację. Karty
-zachowują ustawienia.
+Jak dodać integrację do wpisu Dashboard: patrz
+[Przejście na integrację](#przejście-na-integrację).
+
+### Przejście na integrację
+
+Dalszy rozwój i wsparcie są w integracji; sama karta dostaje tylko poprawki.
+Bez integracji karta tylko sprawdza nazwy, bez zapisu. Tylko integracja daje:
+
+- naprawę z kopią zapasową z datą, weryfikacją wyniku i automatycznym
+  cofnięciem, dla nazw w rejestrze encji i plików YAML;
+- sprawdzanie plików YAML: `configuration.yaml`, automatyzacji, skryptów, scen
+  i pakietów;
+- przywracanie kopii zapasowej;
+- akcję `ha_encoding_fixer.scan` dla automatyzacji, czujniki diagnostyczne i
+  zdarzenie `ha_encoding_fixer_scan_completed`;
+- panel boczny Encoding Fixer.
+
+HACS zostawia zainstalowany wpis w jego kategorii, więc wpis Dashboard nie
+pobierze integracji:
+
+1. W HACS otwórz Encoding Fixer i usuń wpis **Dashboard**.
+2. Uruchom Home Assistant ponownie. HACS (lub Marketplace) pokazuje teraz
+   Encoding Fixer jako **Integration**; pobierz go tam.
+3. Uruchom Home Assistant ponownie i dodaj **Encoding Fixer** w Ustawienia →
+   Urządzenia oraz usługi → Dodaj integrację.
+4. Odśwież przeglądarkę.
+
+Nie kopiujesz plików i nie edytujesz zasobów: integracja sama dodaje kartę do
+dashboardów, a karty zachowują konfigurację. Między krokami 1 i 3 karty
+pokazują błąd („Custom element doesn't exist”). Bez HACS skopiuj
+`custom_components/ha_encoding_fixer` z archiwum źródeł jak w *Installation*
+zamiast kroków 1–2; wpis Dashboard może wtedy zostać.
 
 ### Dashboard card
 

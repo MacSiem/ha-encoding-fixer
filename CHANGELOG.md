@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.4.0 (2026-12-07)
+
+- The card on its own (a HACS Dashboard download without the integration) works again as far as it can safely: an administrator can check entity, device and area names, dashboard resources and the titles in storage dashboards for broken characters. The check uses only Home Assistant's read commands, uses the same detection rules as the integration and shows each fix as "before → after" with the count. It writes nothing: a repair with a backup and rollback needs the integration, and the card says so where the repair button would be.
+- The integration is available in the HACS catalog. Without it, administrators see a short note in the card listing what only the integration provides (repairs with a dated backup, verification and automatic rollback; the check of YAML files; restoring backups; the scan action, sensors and event; the sidebar panel) and a link to the new README section "Move to the integration". The note can be closed and comes back with the next minor version. Once per minor version the card also creates one Home Assistant notification with the same link, unless it is already there.
+- With the integration installed nothing of this appears. Household members see neither the note nor the check, and the card sends nothing for them.
+- Nothing to do when you update; 6.3.1 behaviour with both the Dashboard download and the integration is unchanged.
+
 ## 6.3.1 (2026-12-07)
 
 - Nothing to do when you update. A HACS Dashboard install of the card keeps working and keeps getting updates; there is no migration.

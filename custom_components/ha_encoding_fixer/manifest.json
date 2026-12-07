@@ -20,5 +20,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/MacSiem/ha-encoding-fixer/issues",
   "requirements": [],
-  "version": "6.3.1"
+  "version": "6.4.0"
 }
