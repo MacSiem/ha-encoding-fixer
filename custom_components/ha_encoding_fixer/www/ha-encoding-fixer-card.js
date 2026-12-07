@@ -10,6 +10,10 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
   const _esc = (s) => _escBase(_asText(s));
+  // Display only: invisible control characters (C0 except tab and newline,
+  // DEL and C1) become a visible \uXXXX mark. Data and comparisons keep the raw text.
+  const _escVisible = (s) => _escBase(_asText(s)).replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g,
+    (char) => `<span class="ctl">\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}</span>`);
   const SUPPORT_KEY = 'ha-encoding-fixer-support-dismissed';
   // Answers that mean no Encoding Fixer integration is running on the server.
   const ABSENT_CODES = new Set(['integration_unavailable', 'unknown_command']);
@@ -966,7 +970,7 @@
           <ul class="findings local-findings">${shown.map((item) => `
             <li class="finding local-finding" data-local-finding>
               <span class="finding-main"><strong>${t(LOCAL_FIELDS[`${item.source}/${item.field}`] || 'Dashboard text')}</strong>${item.ref ? `<small>${_esc(item.ref)}</small>` : ''}</span>
-              <span class="change"><span class="before" aria-label="${t('Before')}">${_esc(item.before)}</span><span class="arrow" aria-hidden="true">→</span><span class="after" aria-label="${t('After')}">${_esc(item.after)}</span></span>
+              <span class="change"><span class="before" aria-label="${t('Before')}">${_escVisible(item.before)}</span><span class="arrow" aria-hidden="true">→</span><span class="after" aria-label="${t('After')}">${_esc(item.after)}</span></span>
             </li>`).join('')}</ul>
           ${repair}` : `<div class="empty success-empty" data-local-count>${t('No broken characters were found in the names that were read.')}</div>`);
       }
@@ -1214,6 +1218,7 @@
       .change { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; min-width:0; overflow-wrap:anywhere; }
       .change .before { color:var(--secondary-text-color); text-decoration:line-through; }
       .change .after { font-weight:700; }
+      .change .ctl { display:inline-block; text-decoration:none; font-family:var(--code-font-family, ui-monospace, monospace); font-size:.85em; padding:0 2px; border-radius:4px; background:color-mix(in srgb, var(--secondary-text-color) 14%, transparent); }
       .repair-note { margin:14px 0; color:var(--secondary-text-color); font-size:13.5px; line-height:1.65; }
       .panel > .muted { margin-bottom:16px; }
       .permission { padding:40px 28px; } .permission h2 { color:var(--primary-text-color); margin:14px 0 8px; } .permission p { max-width:540px; margin:auto; }

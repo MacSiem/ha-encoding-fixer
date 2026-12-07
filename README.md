@@ -113,24 +113,21 @@ repaired confidently are not offered as changes.
 
 ## Screenshots
 
-![Encoding Fixer 6.1.0 in Polish, dark theme](docs/screenshots/card-610-pl-dark-desktop.png)
+With the integration, the card and the sidebar panel show a redacted preview
+with backup, repair and restore:
 
-The 6.1.0 screenshot shows a synthetic, redacted preview in a native Home
-Assistant panel. A [narrow viewport capture](docs/screenshots/card-610-pl-dark-mobile.png)
-shows the top of the same panel. The English light and dark screenshots below
-are from 6.0.3.
+![Encoding Fixer 6.4.0 with the integration: redacted preview, light theme](docs/screenshots/card-integration-640-en-light.png)
 
-| Light | Dark |
+The card on its own (a Dashboard download without the integration) checks names
+read-only and shows each fix as "before → after", with the note about the
+integration that administrators see:
+
+| Light, desktop | Dark, phone (390 px) |
 |---|---|
-| ![Encoding Fixer light theme](docs/screenshots/card-review-en-light.jpg) | ![Encoding Fixer dark theme](docs/screenshots/card-review-en-dark.jpg) |
+| ![Encoding Fixer 6.4.0 on its own: read-only check, light theme](docs/screenshots/card-only-640-en-light.png) | ![Encoding Fixer 6.4.0 on its own: read-only check, dark theme on a phone](docs/screenshots/card-only-640-en-dark-mobile.png) |
 
-The screenshots were captured from the installed 6.0.3 HACS candidate on a
-synthetic Home Assistant staging instance. They show a redacted review and
-recovery controls in light and dark themes; no configuration contents or
-household data are shown. Apply and Restore were not invoked for these captures.
-[Polish light](docs/screenshots/card-review-pl-light.jpg) and
-[Polish dark](docs/screenshots/card-review-pl-dark.jpg) captures are also available.
-See [capture provenance](docs/screenshots/README.md) for source and version details.
+Invisible control characters in the broken text are shown as `\u0081` marks.
+All names are synthetic. See [capture provenance](docs/screenshots/README.md).
 
 ## Installation
 

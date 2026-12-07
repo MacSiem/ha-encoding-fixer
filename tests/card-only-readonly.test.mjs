@@ -13,6 +13,8 @@ const READS = ['config/entity_registry/list', 'config/device_registry/list', 'co
   'lovelace/resources', 'lovelace/dashboards/list', 'lovelace/config'];
 const WRITE = /\/(update|create|delete|remove)\b|call_service|check_config|shell_command|execute_script|fire_event|config_entries\/flow/;
 const broken = (text) => Buffer.from(text, 'utf8').toString('latin1');
+// How the "before" column shows invisible control characters (display only).
+const shown = (text) => text.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 function registries(overrides = {}) {
   return {
@@ -97,14 +99,14 @@ test('the check reads only Home Assistant registries and dashboards, and writes 
     const rows = [...root.querySelectorAll('[data-local-finding]')].map((row) => [
       row.querySelector('strong').textContent, row.querySelector('.before').textContent, row.querySelector('.after').textContent]);
     assert.deepEqual(rows, [
-      ['Entity name', broken('Pokój'), 'Pokój'],
-      ['Entity name from its integration', broken('Temperatura °C'), 'Temperatura °C'],
-      ['Device name', broken('Czujnik – hol'), 'Czujnik – hol'],
-      ['Area name', broken('Łazienka'), 'Łazienka'],
+      ['Entity name', shown(broken('Pokój')), 'Pokój'],
+      ['Entity name from its integration', shown(broken('Temperatura °C')), 'Temperatura °C'],
+      ['Device name', shown(broken('Czujnik – hol')), 'Czujnik – hol'],
+      ['Area name', shown(broken('Łazienka')), 'Łazienka'],
       ['Dashboard resource', '﻿/local/x.js', '/local/x.js'],
-      ['Dashboard text', broken('Parter – salon'), 'Parter – salon'],
-      ['Dashboard text', broken('Światła'), 'Światła'],
-      ['Dashboard text', broken('Lampa ✓'), 'Lampa ✓'],
+      ['Dashboard text', shown(broken('Parter – salon')), 'Parter – salon'],
+      ['Dashboard text', shown(broken('Światła')), 'Światła'],
+      ['Dashboard text', shown(broken('Lampa ✓')), 'Lampa ✓'],
     ]);
     assert.equal(root.querySelectorAll('[data-action="apply"],[data-action="preview"],[data-action="restore"],input[type=checkbox]').length, 0, 'no repair control');
     const note = root.querySelector('[data-repair-needs-integration]');
@@ -244,4 +246,23 @@ test('the card source sends no write command from the browser', () => {
     const services = [...source.matchAll(/callService\(([^)]*)\)/g)].map((match) => match[1].split(',').slice(0, 2).join(',').trim());
     assert.deepEqual(services.sort(), ["'persistent_notification', 'create'", "domain, 'reload'"]);
   }
+});
+
+test('invisible control characters are shown as \\uXXXX in the before column only', async () => {
+  const name = broken('Łazienka – światło');  // holds U+0081, U+0080, U+0093, U+009B, U+0082
+  const data = registries({
+    'config/entity_registry/list': [{ entity_id: 'light.l', name: `${name}\u0007\t<b>` }],
+    'config/device_registry/list': [], 'config/area_registry/list': [], 'lovelace/resources': [], 'lovelace/dashboards/list': [],
+  });
+  const { dom, card } = setup({ data, storage: { 'ha-encoding-fixer-integration-notified': '6.4' } });
+  try {
+    await card._localScan();
+    const row = card.shadowRoot.querySelector('[data-local-finding]');
+    const before = row.querySelector('.before');
+    assert.equal(before.textContent, 'Å\\u0081azienka â\\u0080\\u0093 Å\\u009bwiatÅ\\u0082o\\u0007\t<b>');
+    assert.deepEqual([...before.querySelectorAll('.ctl')].map((el) => el.textContent), ['\\u0081', '\\u0080', '\\u0093', '\\u009b', '\\u0082', '\\u0007']);
+    assert.equal(before.querySelectorAll('b').length, 0, 'still escaped');
+    assert.equal(row.querySelector('.after').textContent, 'Łazienka – światło\u0007\t<b>');
+    assert.equal(card._local.findings[0].before, `${name}\u0007\t<b>`, 'the data keeps the raw text');
+  } finally { dom.window.close(); }
 });
