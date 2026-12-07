@@ -9,7 +9,7 @@ import { JSDOM } from 'jsdom';
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const SOURCE = readFileSync(new URL('../ha-encoding-fixer.js', import.meta.url), 'utf8');
 
-function fixture(components, language = 'en') {
+function fixture(components, language = 'en', answer = null) {
   const dom = new JSDOM('', { runScripts: 'dangerously', url: 'https://ha.local/' });
   const messages = [];
   dom.window.console.info = (...args) => messages.push(args.join(' '));
@@ -18,10 +18,12 @@ function fixture(components, language = 'en') {
   const card = dom.window.document.createElement('ha-encoding-fixer');
   dom.window.document.body.append(card);
   card.setConfig({});
+  const connection = {};
   const hass = (list) => ({
-    language, user: { id: 'qa-admin', is_admin: true }, connection: {}, config: { components: list },
+    language, user: { id: 'qa-admin', is_admin: true }, connection, config: { components: list },
     callWS: async (command) => {
       calls.push(command.type);
+      if (answer) return answer(command);
       if (command.type.endsWith('/targets')) return { targets: [{ target_id: 'packages', available: true }] };
       if (command.type.endsWith('/list_backups')) return { backups: [] };
       throw { code: 'unknown_command' };
@@ -64,6 +66,49 @@ test('adding the integration later loads the server state without a page reload'
     assert.deepEqual(calls.sort(), ['ha_encoding_fixer/list_backups', 'ha_encoding_fixer/targets']);
     assert.equal(card.shadowRoot.querySelectorAll('[data-card-only]').length, 0);
     assert.equal(card.shadowRoot.querySelector('[data-target="packages"]').checked, true);
+  } finally { dom.window.close(); }
+});
+
+test('an integration removed without a restart reads as absent, not as an error, and comes back', async () => {
+  // After removal Home Assistant still lists the domain until it restarts and
+  // answers every request with integration_unavailable.
+  let present = false;
+  let now = 1_000_000;
+  const answer = (command) => {
+    if (!present) throw { code: 'integration_unavailable' };
+    if (command.type.endsWith('/targets')) return { targets: [{ target_id: 'packages', available: true }] };
+    return { backups: [] };
+  };
+  const { dom, card, calls, hass } = fixture(['lovelace', 'ha_encoding_fixer'], 'en', answer);
+  try {
+    await settle();
+    assert.equal(card.shadowRoot.querySelectorAll('[data-card-only]').length, 1);
+    assert.equal(card.shadowRoot.querySelectorAll('.notice').length, 0, 'no error notice');
+    assert.equal(card.shadowRoot.querySelectorAll('button').length, 0);
+    dom.window.performance.now = () => now;
+    card._absentCheckedAt = now;
+    const before = calls.length;
+    card.hass = hass(['lovelace', 'ha_encoding_fixer']);  // an ordinary state push soon after
+    await settle();
+    assert.equal(calls.length, before, 'no new requests within the recheck interval');
+    present = true;  // the integration is added back
+    now += 31_000;
+    card.hass = hass(['lovelace', 'ha_encoding_fixer']);
+    await settle();
+    assert.ok(calls.length > before);
+    assert.equal(card.shadowRoot.querySelectorAll('[data-card-only]').length, 0);
+    assert.equal(card.shadowRoot.querySelector('[data-target="packages"]').checked, true);
+    assert.equal(card._notice, null);
+  } finally { dom.window.close(); }
+});
+
+test('other failures while loading still show the error and the retry', async () => {
+  const { dom, card } = fixture(['lovelace', 'ha_encoding_fixer'], 'en', () => { throw { code: 'request_failed' }; });
+  try {
+    await settle();
+    assert.equal(card._notice?.kind, 'error');
+    assert.equal(card.shadowRoot.querySelectorAll('[data-card-only]').length, 0);
+    assert.ok([...card.shadowRoot.querySelectorAll('button')].some(b => /Retry/.test(b.textContent)));
   } finally { dom.window.close(); }
 });
 

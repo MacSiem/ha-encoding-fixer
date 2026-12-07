@@ -11,6 +11,10 @@
   })[char]);
   const _esc = (s) => _escBase(_asText(s));
   const SUPPORT_KEY = 'ha-encoding-fixer-support-dismissed';
+  // Answers that mean no Encoding Fixer integration is running on the server.
+  const ABSENT_CODES = new Set(['integration_unavailable', 'unknown_command']);
+  const ABSENT_RECHECK_MS = 30000;
+  const _clock = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0);
   const supportDismissed = () => {
     try { return window.localStorage.getItem(SUPPORT_KEY) === '1'; } catch { return false; }
   };
@@ -164,6 +168,8 @@
       this._reloadDomains = [];
       this._narrow = false;
       this._integration = true;
+      this._serverAbsent = false;
+      this._absentCheckedAt = 0;
       this._bindEvents();
       this._render();
     }
@@ -215,6 +221,7 @@
         this._restoreConfirmed = false;
         this._notice = null;
         this._reloadDomains = [];
+        this._serverAbsent = false;
       }
       this._connection = nextConnection;
       this._userId = nextUserId;
@@ -223,6 +230,12 @@
       if (!hadHass || !value || identityChanged || languageChanged || integrationChanged || wasAdmin !== this._isAdmin()) this._render();
       if (this._isAdmin() && this._integration && !this._initialized) {
         this._initialized = true;
+        void this._initialize();
+      } else if (this._serverAbsent && this._isAdmin() && this._integration
+        && _clock() - this._absentCheckedAt > ABSENT_RECHECK_MS) {
+        // Removed without a restart, the integration still counts as loaded.
+        // Look again now and then, so adding it back needs no page reload.
+        this._absentCheckedAt = _clock();
         void this._initialize();
       }
     }
@@ -326,6 +339,19 @@
       return result;
     }
 
+    // When the target list (the first request) answers "no integration here",
+    // that is not an error: the card shows the same neutral line as without
+    // the integration.
+    _markAbsent(error) {
+      if (!ABSENT_CODES.has(this._errorCode(error))) return false;
+      this._serverAbsent = true;
+      this._absentCheckedAt = _clock();
+      this._targetsError = false;
+      if (this._notice?.scope === 'targets' || this._notice?.scope === 'backups') this._notice = null;
+      this._render();
+      return true;
+    }
+
     _setNotice(kind, message, values = {}) {
       this._notice = { kind, message, values };
       this._render();
@@ -351,12 +377,17 @@
         this._targets = targets.filter((item) => LABELS[item.target_id]);
         this._targetsLoaded = true;
         this._targetsError = false;
+        if (this._serverAbsent) {
+          this._serverAbsent = false;
+          this._notice = null;
+        }
         if (this._notice?.scope === 'targets') this._notice = null;
         if (!this._selectedTargets.size) {
           this._targets.filter((item) => item.available).forEach((item) => this._selectedTargets.add(item.target_id));
         }
         this._render();
       } catch (error) {
+        if (this._markAbsent(error)) return;
         if (this._errorCode(error) !== 'request_cancelled') {
           this._targetsError = true;
           this._showError(error);
@@ -655,7 +686,7 @@
         this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><div class="permission"><span class="lock">${t('Restricted')}</span><h2>${t('Administrator access required')}</h2><p>${t('Encoding previews can inspect configuration metadata and fixes can write configuration files. This card does not use a reduced-permission fallback.')}</p></div></ha-card>`;
         return;
       }
-      if (!this._integration) {
+      if (!this._integration || this._serverAbsent) {
         this._renderedHtml = null;
         this._renderedPreviewId = null;
         this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><header><div><span class="eyebrow">${t('Home Assistant · local only')}</span><h1>Encoding Fixer</h1><p data-card-only>${t('Previews, repairs and backups run in the Encoding Fixer integration. Add it in Settings → Devices & services to use this card.')}</p></div></header></ha-card>`;

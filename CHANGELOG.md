@@ -7,7 +7,7 @@
 - YAML-managed resources are never edited. The integration adds its card as a frontend module only when the listed resources have no copy that can load, and checks this again while Home Assistant runs.
 - Removing or disabling the integration hands the card back to the Dashboard download if it is still installed.
 - The Repairs entry about another card copy (6.2.0–6.3.0) is gone; an open entry is removed after the update.
-- Without the integration the card shows one neutral line instead of failed requests and sends no requests.
+- Without the integration the card shows one neutral line instead of an error, and sends no requests. Right after the integration is removed (before a restart) it shows the same line.
 - The card file names its version in its first line and in the browser console.
 
 ## 6.3.0 (2026-12-05)
