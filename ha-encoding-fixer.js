@@ -1,6 +1,8 @@
+/* HA Tools split — ha-encoding-fixer v6.3.1 (2026-12-07) — single-tool standalone repo */
 (() => {
   'use strict';
 
+  const VERSION = '6.3.1';
   const TAG = 'ha-encoding-fixer';
   const API = 'ha_encoding_fixer';
   const _asText = (value) => value == null ? '' : String(value);
@@ -863,6 +865,7 @@
   if (!customElements.get('ha-encoding-fixer-panel')) customElements.define('ha-encoding-fixer-panel', class extends HAEncodingFixer {
     _isPanel() { return true; }
   });
+  console.info(`Encoding Fixer v${VERSION}`);
   window.customCards = window.customCards || [];
   if (!window.customCards.some((card) => card && card.type === TAG)) {
     window.customCards.push({ type: TAG, name: 'Encoding Fixer', description: 'Secure, local-only mojibake repair with verified backups.' });

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ha_encoding_fixer"
-VERSION = "6.3.0"
+VERSION = "6.3.1"
 
 DATA_FRONTEND = "_frontend"
 DATA_WS_REGISTERED = "_ws_registered"

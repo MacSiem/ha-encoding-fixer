@@ -126,35 +126,98 @@ See [capture provenance](docs/screenshots/README.md) for source and version deta
 
 ## Installation
 
-### HACS custom repository
+Requires Home Assistant 2025.2 or newer.
 
-1. Open HACS → Integrations → menu → Custom repositories.
-2. Add `https://github.com/MacSiem/ha-encoding-fixer` as an **Integration**.
-3. Install **Encoding Fixer** and restart Home Assistant.
-4. Open Settings → Devices & services → Add integration → **Encoding Fixer**.
-5. Open **Encoding Fixer** in the sidebar as an administrator, or add the dashboard card below.
+**New installation.** In HACS, download **Encoding Fixer**. When HACS lists it
+as an **Integration**, restart Home Assistant and add **Encoding Fixer** in
+Settings → Devices & services. (Where HACS lists it as a **Dashboard**, the card
+is ready after a browser reload; previews, repairs and backups need the
+integration, see the end of the next section.) If HACS does not list it, add
+`https://github.com/MacSiem/ha-encoding-fixer` under HACS → menu → Custom
+repositories as an **Integration** first. Open **Encoding Fixer** in the sidebar
+as an administrator, or add the dashboard card below.
+
+Without HACS, download the source archive of the latest
+[GitHub release](https://github.com/MacSiem/ha-encoding-fixer/releases/latest),
+copy the folder `custom_components/ha_encoding_fixer` to
+`/config/custom_components/`, restart Home Assistant and add the integration.
+
+### Nothing to do when you update
+
+- **Installed earlier from HACS as a Dashboard (card only, up to 4.1)?** That
+  entry keeps working and keeps getting updates in HACS as before. Since 5.0
+  the card does its previews, repairs and backups through the integration; on
+  its own the card says so in one line and changes nothing.
+- **Adding the integration next to that entry** needs no further steps (how: see
+  the last paragraph of this section). When both are installed, the card loads
+  from exactly one of them – the newer copy, and the integration's copy when
+  both have the same version – and switches by itself when either is updated
+  or removed. The sidebar panel uses the same copy. You do not edit resources,
+  there is no repair to confirm, and your cards and their settings stay as they are.
+- **YAML-managed resources** are never edited. The integration adds the card as
+  a frontend module only when your resources do not list a copy that can load.
+  To list the integration's copy yourself, use
+  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.3.1` with `type: module`.
+- Removing or disabling the integration hands the card back to the Dashboard
+  entry, if it is still installed.
+
+HACS keeps an installed entry in its category. To add the integration next to a
+Dashboard entry, copy `custom_components/ha_encoding_fixer` as described above,
+restart Home Assistant and add the integration. Only if you deliberately want
+the Dashboard entry itself to become an Integration entry: remove it in HACS,
+restart, download Encoding Fixer as an Integration, restart again and add the
+integration. Your cards keep their settings.
+
+### Przy aktualizacji nic nie trzeba robić
+
+**Nowa instalacja.** W HACS pobierz **Encoding Fixer**. Gdy HACS pokazuje go
+jako **Integration**, uruchom Home Assistant ponownie i dodaj **Encoding Fixer**
+w Ustawienia → Urządzenia oraz usługi. (Tam, gdzie HACS pokazuje go jako
+**Dashboard**, karta jest gotowa po odświeżeniu przeglądarki; podgląd, naprawy i
+kopie zapasowe wymagają integracji, patrz niżej.)
+
+- **Instalacja z HACS jako Dashboard (sama karta, do 4.1)?** Ten wpis działa
+  dalej i jak dotąd dostaje aktualizacje w HACS. Od 5.0 karta wykonuje podgląd,
+  naprawy i kopie zapasowe przez integrację; bez niej pokazuje to w jednej linii
+  i niczego nie zmienia.
+- **Dodanie integracji obok tego wpisu** nie wymaga dalszych kroków (jak: ostatni
+  akapit tej sekcji). Gdy zainstalowane są obie, karta ładuje się z dokładnie
+  jednej – nowszej kopii, a przy tej samej wersji z kopii integracji – i
+  przełącza się sama, gdy którąś zaktualizujesz albo usuniesz. Panel boczny
+  używa tej samej kopii. Nie edytujesz zasobów, nie ma naprawy do zatwierdzenia,
+  a karty i ich ustawienia zostają bez zmian.
+- **Zasoby zarządzane w YAML** nie są edytowane. Integracja dodaje kartę jako
+  moduł frontendu tylko wtedy, gdy zasoby nie wskazują działającej kopii.
+  Kopię integracji możesz wpisać sam:
+  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.3.1` z `type: module`.
+- Usunięcie lub wyłączenie integracji oddaje kartę wpisowi Dashboard, jeśli jest
+  zainstalowany.
+
+HACS trzyma zainstalowany wpis w jego kategorii. Aby dodać integrację obok wpisu
+Dashboard, skopiuj `custom_components/ha_encoding_fixer` jak wyżej, uruchom HA
+ponownie i dodaj integrację. Tylko jeśli celowo chcesz, by sam wpis Dashboard
+stał się wpisem Integration: usuń go w HACS, uruchom HA ponownie, pobierz
+Encoding Fixer jako Integration, uruchom HA ponownie i dodaj integrację. Karty
+zachowują ustawienia.
 
 ### Dashboard card
 
-The integration serves and registers its bundled card. Add:
+The integration serves its bundled card and adds it to your dashboards by
+itself. Add:
 
 ```yaml
 type: custom:ha-encoding-fixer
 ```
 
-In storage-mode dashboards, the integration registers one Lovelace resource and
-updates resources it can identify as its own. For an older stock module URL on
-the integration's own route, it updates only the `v` cache parameter while
-preserving the resource ID and type; it does not claim or remove that entry.
-Custom URLs and existing HACS card resources are left unchanged. When a HACS
-copy is present, it takes precedence and the old stock URL is not updated.
-While such a copy replaces the bundled card, Settings → Repairs shows an entry
-with the resource URL to remove; it disappears after the resource is removed and
-the integration is reloaded or Home Assistant restarts.
-YAML resources are not changed; YAML-mode dashboards use Home Assistant's
-frontend registration. Reload the browser after an upgrade. No manual resource
-entry is required. The browser may cache the current versioned card URL; any
-other URL of the bundled card is revalidated on each load.
+In storage-mode dashboards exactly one Lovelace resource loads the card, as
+described in [Nothing to do when you update](#nothing-to-do-when-you-update).
+Only resources at the integration's own path and at the two exact paths of the
+Dashboard download (`/hacsfiles/ha-encoding-fixer/ha-encoding-fixer.js`,
+`/local/community/ha-encoding-fixer/ha-encoding-fixer.js`) are changed, in place
+with the same resource ID. A copy at any other path is yours and is left as it
+is. Reload the browser after an upgrade. No manual resource entry is required.
+The browser may cache the current versioned card URL; any other URL of the
+bundled card is revalidated on each load.
 
 The optional one-line support link appears only for administrators. Set
 `show_support: false` in the card configuration to hide it; dismissing it is
@@ -302,10 +365,9 @@ and is not equivalent to this recovery procedure.
   preview for the rest.
 - If automatic rollback cannot be verified, stop and inspect the local Home
   Assistant logs and the timestamped backup before retrying.
-- The card and integration must come from the same release. If you keep an older
-  HACS dashboard resource, update that copy too and reload the browser. The
-  bundled sidebar has a separate element so the older dashboard module cannot
-  replace its interface. User-managed resources are preserved on unload.
+- With a Dashboard entry and the integration installed side by side, the newer
+  copy serves both the cards and the sidebar panel; the other copy is not
+  loaded. Resources you added at other paths are never changed.
 
 ## Development checks
 

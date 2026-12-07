@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.3.1 (2026-12-07)
+
+- Nothing to do when you update. A HACS Dashboard install of the card keeps working and keeps getting updates; there is no migration.
+- When the Dashboard download and the integration are both installed, the card loads from exactly one of them: the newer copy, and the integration's copy when both have the same version. This is settled at start-up and again whenever dashboard resources change, for example when the Dashboard entry is updated, downloaded again or removed, without a restart. Resources are switched in place and only at the integration's own path and the two exact paths of the Dashboard download; a copy at any other path is left as it is. The sidebar panel uses the same copy as the dashboards.
+- YAML-managed resources are never edited. The integration adds its card as a frontend module only when the listed resources have no copy that can load, and checks this again while Home Assistant runs.
+- Removing or disabling the integration hands the card back to the Dashboard download if it is still installed.
+- The Repairs entry about another card copy (6.2.0–6.3.0) is gone; an open entry is removed after the update.
+- Without the integration the card shows one neutral line instead of failed requests and sends no requests.
+- The card file names its version in its first line and in the browser console.
+
 ## 6.3.0 (2026-12-05)
 
 - Selecting or clearing findings no longer jumps the findings list back to the top, and other changes in the card keep its scroll position.

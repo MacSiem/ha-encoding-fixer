@@ -76,3 +76,14 @@ test('household members see the same administrator notice with or without the in
     assert.equal(card.shadowRoot.querySelectorAll('[data-card-only]').length, 0);
   } finally { dom.window.close(); }
 });
+
+test('the module names its version once per loaded copy, matching the integration', () => {
+  const { dom, messages } = fixture(['lovelace']);
+  try {
+    const constants = readFileSync(new URL('../custom_components/ha_encoding_fixer/const.py', import.meta.url), 'utf8');
+    const version = constants.match(/VERSION = "([^"]+)"/)[1];
+    assert.deepEqual(messages, [`Encoding Fixer v${version}`]);
+    assert.match(SOURCE.split('\n', 1)[0], new RegExp(`ha-encoding-fixer v${version.replaceAll('.', '\\.')}\\b`),
+      'the first line carries the version the integration compares');
+  } finally { dom.window.close(); }
+});
