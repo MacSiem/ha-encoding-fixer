@@ -130,6 +130,7 @@
   "Open sidebar": "Otwórz pasek boczny",
   "Showing the first {count} of {total} findings. Apply them, then create a new preview for the rest.": "Widoczne są pierwsze wyniki: {count} z {total}. Zastosuj je, a następnie utwórz nowy podgląd dla pozostałych.",
   "Reloaded: {targets}.": "Przeładowano: {targets}.",
+  "Previews, repairs and backups run in the Encoding Fixer integration. Add it in Settings → Devices & services to use this card.": "Podgląd, naprawy i kopie zapasowe działają w integracji Encoding Fixer. Dodaj ją w Ustawienia → Urządzenia oraz usługi, aby korzystać z tej karty.",
   "The reload could not be completed. Retry, or restart Home Assistant after reviewing the result.": "Nie udało się przeładować. Spróbuj ponownie albo uruchom ponownie Home Assistant po sprawdzeniu wyniku."
 });
 
@@ -160,6 +161,7 @@
       this._notice = null;
       this._reloadDomains = [];
       this._narrow = false;
+      this._integration = true;
       this._bindEvents();
       this._render();
     }
@@ -214,8 +216,10 @@
       }
       this._connection = nextConnection;
       this._userId = nextUserId;
-      if (!hadHass || !value || identityChanged || languageChanged || wasAdmin !== this._isAdmin()) this._render();
-      if (this._isAdmin() && !this._initialized) {
+      const integrationChanged = this._integration !== this._hasIntegration();
+      this._integration = this._hasIntegration();
+      if (!hadHass || !value || identityChanged || languageChanged || integrationChanged || wasAdmin !== this._isAdmin()) this._render();
+      if (this._isAdmin() && this._integration && !this._initialized) {
         this._initialized = true;
         void this._initialize();
       }
@@ -246,6 +250,14 @@
     }
 
     _isAdmin() { return Boolean(this._hass?.user?.is_admin); }
+
+    // Without the integration (for example a Dashboard download on its own)
+    // there is no server to ask; the card says so instead of failing requests.
+    _hasIntegration() {
+      const components = this._hass?.config?.components;
+      if (!components || typeof components.includes !== 'function') return true;
+      return components.includes(API);
+    }
 
     _bindEvents() {
       this.shadowRoot.addEventListener('click', (event) => {
@@ -641,6 +653,12 @@
         this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><div class="permission"><span class="lock">${t('Restricted')}</span><h2>${t('Administrator access required')}</h2><p>${t('Encoding previews can inspect configuration metadata and fixes can write configuration files. This card does not use a reduced-permission fallback.')}</p></div></ha-card>`;
         return;
       }
+      if (!this._integration) {
+        this._renderedHtml = null;
+        this._renderedPreviewId = null;
+        this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><header><div><span class="eyebrow">${t('Home Assistant · local only')}</span><h1>Encoding Fixer</h1><p data-card-only>${t('Previews, repairs and backups run in the Encoding Fixer integration. Add it in Settings → Devices & services to use this card.')}</p></div></header></ha-card>`;
+        return;
+      }
       const tabs = ['targets', 'review', 'recovery'];
       const configuredTab = tabs.includes(this._config.default_tab) ? this._config.default_tab : null;
       const activeTab = configuredTab ? (this._activeSection || configuredTab) : null;
@@ -840,8 +858,8 @@
   if (!customElements.get('ha-encoding-fixer-editor')) customElements.define('ha-encoding-fixer-editor', HAEncodingFixerEditor);
 
   if (!customElements.get('ha-encoding-fixer')) customElements.define('ha-encoding-fixer', HAEncodingFixer);
-  // The sidebar must use this integration's frontend even when a legacy
-  // dashboard resource has already defined the public card element.
+  // The sidebar panel element comes from the same module as the card, so the
+  // panel works from whichever copy the dashboards load.
   if (!customElements.get('ha-encoding-fixer-panel')) customElements.define('ha-encoding-fixer-panel', class extends HAEncodingFixer {
     _isPanel() { return true; }
   });

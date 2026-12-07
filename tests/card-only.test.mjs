@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
+
+// A Dashboard download on its own: the card loads, but Home Assistant has no
+// Encoding Fixer integration to answer. The card states that neutrally and
+// sends no requests; nothing is shown as an error and there is no banner.
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const SOURCE = readFileSync(new URL('../ha-encoding-fixer.js', import.meta.url), 'utf8');
+
+function fixture(components, language = 'en') {
+  const dom = new JSDOM('', { runScripts: 'dangerously', url: 'https://ha.local/' });
+  const messages = [];
+  dom.window.console.info = (...args) => messages.push(args.join(' '));
+  dom.window.eval(SOURCE);
+  const calls = [];
+  const card = dom.window.document.createElement('ha-encoding-fixer');
+  dom.window.document.body.append(card);
+  card.setConfig({});
+  const hass = (list) => ({
+    language, user: { id: 'qa-admin', is_admin: true }, connection: {}, config: { components: list },
+    callWS: async (command) => {
+      calls.push(command.type);
+      if (command.type.endsWith('/targets')) return { targets: [{ target_id: 'packages', available: true }] };
+      if (command.type.endsWith('/list_backups')) return { backups: [] };
+      throw { code: 'unknown_command' };
+    },
+  });
+  card.hass = hass(components);
+  return { dom, card, calls, hass, messages };
+}
+
+test('without the integration the card sends no requests and shows one neutral line', async () => {
+  const { dom, card, calls } = fixture(['lovelace', 'frontend']);
+  try {
+    await settle();
+    assert.deepEqual(calls, []);
+    assert.equal(card._notice, null);
+    const root = card.shadowRoot;
+    assert.equal(root.querySelectorAll('[data-card-only]').length, 1);
+    assert.match(root.textContent, /run in the Encoding Fixer integration/);
+    assert.equal(root.querySelectorAll('.notice').length, 0, 'no banner or error notice');
+    assert.equal(root.querySelectorAll('button').length, 0, 'no actions that would fail');
+    assert.doesNotMatch(root.querySelector('ha-card').textContent, /could not|failed|migrat|HACS|README|legacy/i);
+    assert.doesNotMatch(root.querySelector('ha-card').textContent, /Repairs/, 'no pointer to Settings → Repairs');
+  } finally { dom.window.close(); }
+});
+
+test('the neutral line is translated', async () => {
+  const { dom, card } = fixture(['lovelace'], 'pl');
+  try {
+    await settle();
+    assert.match(card.shadowRoot.querySelector('[data-card-only]').textContent, /integracji Encoding Fixer/);
+  } finally { dom.window.close(); }
+});
+
+test('adding the integration later loads the server state without a page reload', async () => {
+  const { dom, card, calls, hass } = fixture(['lovelace']);
+  try {
+    await settle();
+    card.hass = hass(['lovelace', 'ha_encoding_fixer']);
+    await settle();
+    assert.deepEqual(calls.sort(), ['ha_encoding_fixer/list_backups', 'ha_encoding_fixer/targets']);
+    assert.equal(card.shadowRoot.querySelectorAll('[data-card-only]').length, 0);
+    assert.equal(card.shadowRoot.querySelector('[data-target="packages"]').checked, true);
+  } finally { dom.window.close(); }
+});
+
+test('household members see the same administrator notice with or without the integration', async () => {
+  const { dom, card } = fixture(['lovelace']);
+  try {
+    card.hass = { language: 'en', user: { id: 'member', is_admin: false }, connection: {}, config: { components: ['lovelace'] } };
+    await settle();
+    assert.match(card.shadowRoot.textContent, /Administrator access required/);
+    assert.equal(card.shadowRoot.querySelectorAll('[data-card-only]').length, 0);
+  } finally { dom.window.close(); }
+});
