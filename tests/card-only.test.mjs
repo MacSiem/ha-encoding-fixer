@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
 // A Dashboard download on its own: the card loads, but Home Assistant has no
-// Encoding Fixer integration to answer. The card states that neutrally and
-// sends no requests; nothing is shown as an error and there is no banner.
+// Encoding Fixer integration to answer. The card states that neutrally, sends
+// nothing to the integration and shows nothing as an error. Since 6.4.0 it
+// offers a read-only check of names (card-only-readonly.test.mjs).
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const SOURCE = readFileSync(new URL('../ha-encoding-fixer.js', import.meta.url), 'utf8');
 
@@ -33,19 +34,21 @@ function fixture(components, language = 'en', answer = null) {
   return { dom, card, calls, hass, messages };
 }
 
-test('without the integration the card sends no requests and shows one neutral line', async () => {
+test('without the integration the card sends no requests until asked and shows one neutral line', async () => {
   const { dom, card, calls } = fixture(['lovelace', 'frontend']);
   try {
     await settle();
-    assert.deepEqual(calls, []);
+    assert.deepEqual(calls, [], 'nothing is sent before the administrator starts the check');
     assert.equal(card._notice, null);
     const root = card.shadowRoot;
     assert.equal(root.querySelectorAll('[data-card-only]').length, 1);
-    assert.match(root.textContent, /run in the Encoding Fixer integration/);
+    assert.match(root.querySelector('[data-card-only]').textContent, /run in the Encoding Fixer integration/);
     assert.equal(root.querySelectorAll('.notice').length, 0, 'no banner or error notice');
-    assert.equal(root.querySelectorAll('button').length, 0, 'no actions that would fail');
-    assert.doesNotMatch(root.querySelector('ha-card').textContent, /could not|failed|migrat|HACS|README|legacy/i);
-    assert.doesNotMatch(root.querySelector('ha-card').textContent, /Repairs/, 'no pointer to Settings → Repairs');
+    const actions = [...root.querySelectorAll('button[data-action]')].map((button) => button.dataset.action).sort();
+    assert.deepEqual(actions, ['close-integration-info', 'dismiss-support', 'local-scan'], 'no preview, apply or restore that would fail');
+    assert.doesNotMatch(root.querySelector('[data-card-only]').textContent, /could not|failed|migrat|HACS|README|legacy/i);
+    assert.doesNotMatch(root.querySelector('ha-card').textContent, /could not|failed|legacy/i);
+    assert.doesNotMatch(root.querySelector('ha-card').textContent, /Settings → Repairs/, 'no pointer to Settings → Repairs');
   } finally { dom.window.close(); }
 });
 
@@ -84,7 +87,8 @@ test('an integration removed without a restart reads as absent, not as an error,
     await settle();
     assert.equal(card.shadowRoot.querySelectorAll('[data-card-only]').length, 1);
     assert.equal(card.shadowRoot.querySelectorAll('.notice').length, 0, 'no error notice');
-    assert.equal(card.shadowRoot.querySelectorAll('button').length, 0);
+    assert.equal(card.shadowRoot.querySelectorAll('[data-action="preview"],[data-action="apply"],[data-action="restore"]').length, 0);
+    assert.equal(card.shadowRoot.querySelectorAll('[data-integration-info]').length, 0, 'the integration is installed: no move note');
     dom.window.performance.now = () => now;
     card._absentCheckedAt = now;
     const before = calls.length;

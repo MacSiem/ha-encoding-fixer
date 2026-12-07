@@ -1,0 +1,6084 @@
+{
+"map_count": 8558,
+"map_sha256": "277d78f60fe953fad573c4352d8da7d67381ee26a90e7ec67ccac2d0361386e8",
+"cases": [
+{
+"input": "",
+"expected": null
+},
+{
+"input": "plain ascii",
+"expected": null
+},
+{
+"input": "light.kitchen",
+"expected": null
+},
+{
+"input": "\ufeffBOM name",
+"expected": null
+},
+{
+"input": "A\u00c3\u00a0B",
+"expected": {
+"original": "A\u00c3\u00a0B",
+"fixed": "A\u00e0B",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0080",
+"expected": {
+"original": "\u00c3\u0080",
+"fixed": "\u00c0",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u00bf only",
+"expected": {
+"original": "\u00c4\u00bf only",
+"fixed": "\u013f only",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c5\u0081",
+"expected": {
+"original": "\u00c5\u0081",
+"fixed": "\u0141",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3 alone",
+"expected": null
+},
+{
+"input": "\u00e2\u20ac\u2122",
+"expected": {
+"original": "\u00e2\u20ac\u2122",
+"fixed": "\u2019",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u20ac\u009d",
+"expected": {
+"original": "\u00e2\u20ac\u009d",
+"fixed": "\"",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\\U0001F512 Lock",
+"expected": {
+"original": "\\U0001F512 Lock",
+"fixed": "\ud83d\udd12 Lock",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\\u0141azienka",
+"expected": {
+"original": "\\u0141azienka",
+"fixed": "\u0141azienka",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\\uD800 bad",
+"expected": null
+},
+{
+"input": "\\U00110000 too big",
+"expected": null
+},
+{
+"input": "\\U0000005Cu0041",
+"expected": {
+"original": "\\U0000005Cu0041",
+"fixed": "A",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\\U0000D800",
+"expected": {
+"original": "\\U0000D800",
+"fixed": "\ud800",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "mixed \\u00e9 and \u00c3\u00a9",
+"expected": {
+"original": "mixed \\u00e9 and \u00c3\u00a9",
+"fixed": "mixed \u00e9 and \u00e9",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0094\u0092",
+"expected": {
+"original": "\u00f0\u009f\u0094\u0092",
+"fixed": "\ud83d\udd12",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u0085",
+"expected": {
+"original": "\u00c4\u0085",
+"fixed": "\u0105",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c5\u0081\u00c4\u0085ka",
+"expected": {
+"original": "\u00c5\u0081\u00c4\u0085ka",
+"fixed": "\u0141\u0105ka",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u201d\u2019 zamek",
+"expected": {
+"original": "\u0111\u017a\u201d\u2019 zamek",
+"fixed": "\ud83d\udd12 zamek",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0139\u201aazienka",
+"expected": {
+"original": "\u0139\u201aazienka",
+"fixed": "\u0142azienka",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ufffd",
+"expected": null
+},
+{
+"input": "\u0178",
+"expected": null
+},
+{
+"input": "\u0141azienka",
+"expected": null
+},
+{
+"input": "\u00c5\u0081azienka",
+"expected": {
+"original": "\u00c5\u0081azienka",
+"fixed": "\u0141azienka",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c5\u0081azienka 2",
+"expected": {
+"original": "Salon \u00c5\u0081azienka 2",
+"fixed": "Salon \u0141azienka 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0085\u00c2\u0081azienka",
+"expected": {
+"original": "\u00c3\u0085\u00c2\u0081azienka",
+"fixed": "\u0141azienka",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Kuchnia \u2013 \u015bwiat\u0142o",
+"expected": null
+},
+{
+"input": "Kuchnia \u00e2\u0080\u0093 \u00c5\u009bwiat\u00c5\u0082o",
+"expected": {
+"original": "Kuchnia \u00e2\u0080\u0093 \u00c5\u009bwiat\u00c5\u0082o",
+"fixed": "Kuchnia \u2013 \u015bwiat\u0142o",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Kuchnia \u00e2\u0080\u0093 \u00c5\u009bwiat\u00c5\u0082o 2",
+"expected": {
+"original": "Salon Kuchnia \u00e2\u0080\u0093 \u00c5\u009bwiat\u00c5\u0082o 2",
+"fixed": "Salon Kuchnia \u2013 \u015bwiat\u0142o 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Kuchnia \u00c3\u00a2\u00c2\u0080\u00c2\u0093 \u00c3\u0085\u00c2\u009bwiat\u00c3\u0085\u00c2\u0082o",
+"expected": {
+"original": "Kuchnia \u00c3\u00a2\u00c2\u0080\u00c2\u0093 \u00c3\u0085\u00c2\u009bwiat\u00c3\u0085\u00c2\u0082o",
+"fixed": "Kuchnia \u2013 \u015bwiat\u0142o",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Kuchnia \u00e2\u20ac\u201c \u00c5\u203awiat\u00c5\u201ao",
+"expected": {
+"original": "Kuchnia \u00e2\u20ac\u201c \u00c5\u203awiat\u00c5\u201ao",
+"fixed": "Kuchnia \u2013 \u015bwiat\u0142o",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Kuchnia \u00e2\u20ac\u201c \u00c5\u203awiat\u00c5\u201ao 2",
+"expected": {
+"original": "Salon Kuchnia \u00e2\u20ac\u201c \u00c5\u203awiat\u00c5\u201ao 2",
+"fixed": "Salon Kuchnia \u2013 \u015bwiat\u0142o 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Kuchnia \u00c3\u00a2\u00e2\u201a\u00ac\u00e2\u20ac\u0153 \u00c3\u2026\u00e2\u20ac\u00bawiat\u00c3\u2026\u00e2\u20ac\u0161o",
+"expected": {
+"original": "Kuchnia \u00c3\u00a2\u00e2\u201a\u00ac\u00e2\u20ac\u0153 \u00c3\u2026\u00e2\u20ac\u00bawiat\u00c3\u2026\u00e2\u20ac\u0161o",
+"fixed": "Kuchnia - \u015bwiat\u0142o",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Kuchnia \u00e2\u20ac\u201c \u0139\u203awiat\u0139\u201ao",
+"expected": {
+"original": "Kuchnia \u00e2\u20ac\u201c \u0139\u203awiat\u0139\u201ao",
+"fixed": "Kuchnia \u2013 \u015bwiat\u0142o",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Kuchnia \u00e2\u20ac\u201c \u0139\u203awiat\u0139\u201ao 2",
+"expected": {
+"original": "Salon Kuchnia \u00e2\u20ac\u201c \u0139\u203awiat\u0139\u201ao 2",
+"fixed": "Salon Kuchnia \u2013 \u015bwiat\u0142o 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Kuchnia \u0102\u02d8\u00e2\u201a\u00ac\u00e2\u20ac\u015b \u00c4\u0105\u00e2\u20ac\u015fwiat\u00c4\u0105\u00e2\u20ac\u0161o",
+"expected": {
+"original": "Kuchnia \u0102\u02d8\u00e2\u201a\u00ac\u00e2\u20ac\u015b \u00c4\u0105\u00e2\u20ac\u015fwiat\u00c4\u0105\u00e2\u20ac\u0161o",
+"fixed": "Kuchnia - \u015bwiat\u0142o",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Sypialnia \ud83d\udecf\ufe0f",
+"expected": null
+},
+{
+"input": "Sypialnia \u00f0\u009f\u009b\u008f\u00ef\u00b8\u008f",
+"expected": {
+"original": "Sypialnia \u00f0\u009f\u009b\u008f\u00ef\u00b8\u008f",
+"fixed": "Sypialnia \ud83d\udecf\ufe0f",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Sypialnia \u00f0\u009f\u009b\u008f\u00ef\u00b8\u008f 2",
+"expected": {
+"original": "Salon Sypialnia \u00f0\u009f\u009b\u008f\u00ef\u00b8\u008f 2",
+"fixed": "Salon Sypialnia \ud83d\udecf\ufe0f 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Sypialnia \u00c3\u00b0\u00c2\u009f\u00c2\u009b\u00c2\u008f\u00c3\u00af\u00c2\u00b8\u00c2\u008f",
+"expected": {
+"original": "Sypialnia \u00c3\u00b0\u00c2\u009f\u00c2\u009b\u00c2\u008f\u00c3\u00af\u00c2\u00b8\u00c2\u008f",
+"fixed": "Sypialnia \ud83d\udecf\ufe0f",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Sypialnia \u0111\u017a\u203a\u0179\u010f\u00b8\u0179",
+"expected": {
+"original": "Sypialnia \u0111\u017a\u203a\u0179\u010f\u00b8\u0179",
+"fixed": "Sypialnia \ud83d\udecf\ufe0f",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Sypialnia \u0111\u017a\u203a\u0179\u010f\u00b8\u0179 2",
+"expected": {
+"original": "Salon Sypialnia \u0111\u017a\u203a\u0179\u010f\u00b8\u0179 2",
+"fixed": "Salon Sypialnia \ud83d\udecf\ufe0f 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Sypialnia \u00c4\u2018\u0139\u015f\u00e2\u20ac\u015f\u0139\u0105\u00c4\u0179\u00c2\u00b8\u0139\u0105",
+"expected": {
+"original": "Sypialnia \u00c4\u2018\u0139\u015f\u00e2\u20ac\u015f\u0139\u0105\u00c4\u0179\u00c2\u00b8\u0139\u0105",
+"fixed": "Sypialnia \ud83d\udecf\ufe0f",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Temperatura \u00b0C",
+"expected": null
+},
+{
+"input": "Temperatura \u00c2\u00b0C",
+"expected": {
+"original": "Temperatura \u00c2\u00b0C",
+"fixed": "Temperatura \u00b0C",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Temperatura \u00c2\u00b0C 2",
+"expected": {
+"original": "Salon Temperatura \u00c2\u00b0C 2",
+"fixed": "Salon Temperatura \u00b0C 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Temperatura \u00c3\u0082\u00c2\u00b0C",
+"expected": {
+"original": "Temperatura \u00c3\u0082\u00c2\u00b0C",
+"fixed": "Temperatura \u00b0C",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Temperatura \u00c3\u201a\u00c2\u00b0C",
+"expected": {
+"original": "Temperatura \u00c3\u201a\u00c2\u00b0C",
+"fixed": "Temperatura \u00b0C",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Temperatura \u0102\u201a\u00c2\u00b0C",
+"expected": {
+"original": "Temperatura \u0102\u201a\u00c2\u00b0C",
+"fixed": "Temperatura \u00b0C",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "Gara\u017c",
+"expected": null
+},
+{
+"input": "Gara\u00c5\u00bc",
+"expected": {
+"original": "Gara\u00c5\u00bc",
+"fixed": "Gara\u017c",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Gara\u00c5\u00bc 2",
+"expected": {
+"original": "Salon Gara\u00c5\u00bc 2",
+"fixed": "Salon Gara\u017c 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Gara\u00c3\u0085\u00c2\u00bc",
+"expected": {
+"original": "Gara\u00c3\u0085\u00c2\u00bc",
+"fixed": "Gara\u017c",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Gara\u00c3\u2026\u00c2\u00bc",
+"expected": {
+"original": "Gara\u00c3\u2026\u00c2\u00bc",
+"fixed": "Gara\u017c",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Gara\u0139\u013d",
+"expected": {
+"original": "Gara\u0139\u013d",
+"fixed": "Gara\u017c",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Gara\u0139\u013d 2",
+"expected": {
+"original": "Salon Gara\u0139\u013d 2",
+"fixed": "Salon Gara\u017c 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Gara\u00c4\u0105\u00c4\u02dd",
+"expected": {
+"original": "Gara\u00c4\u0105\u00c4\u02dd",
+"fixed": "Gara\u017c",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Gr\u00f6\u00dfe",
+"expected": null
+},
+{
+"input": "Gr\u00c3\u00b6\u00c3\u009fe",
+"expected": {
+"original": "Gr\u00c3\u00b6\u00c3\u009fe",
+"fixed": "Gr\u00f6\u00dfe",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Gr\u00c3\u00b6\u00c3\u009fe 2",
+"expected": {
+"original": "Salon Gr\u00c3\u00b6\u00c3\u009fe 2",
+"fixed": "Salon Gr\u00f6\u00dfe 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Gr\u00c3\u0083\u00c2\u00b6\u00c3\u0083\u00c2\u009fe",
+"expected": {
+"original": "Gr\u00c3\u0083\u00c2\u00b6\u00c3\u0083\u00c2\u009fe",
+"fixed": "Gr\u00f6\u00dfe",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Gr\u00c3\u00b6\u00c3\u0178e",
+"expected": {
+"original": "Gr\u00c3\u00b6\u00c3\u0178e",
+"fixed": "Gr\u00f6\u00dfe",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Gr\u00c3\u00b6\u00c3\u0178e 2",
+"expected": {
+"original": "Salon Gr\u00c3\u00b6\u00c3\u0178e 2",
+"fixed": "Salon Gr\u00f6\u00dfe 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Gr\u00c3\u0192\u00c2\u00b6\u00c3\u0192\u00c5\u00b8e",
+"expected": {
+"original": "Gr\u00c3\u0192\u00c2\u00b6\u00c3\u0192\u00c5\u00b8e",
+"fixed": "Gr\u00f6\u00dfe",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Gr\u0102\u00b6\u0102\u017ae",
+"expected": {
+"original": "Gr\u0102\u00b6\u0102\u017ae",
+"fixed": "Gr\u00f6\u00dfe",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "Salon Gr\u0102\u00b6\u0102\u017ae 2",
+"expected": {
+"original": "Salon Gr\u0102\u00b6\u0102\u017ae 2",
+"fixed": "Salon Gr\u00f6\u00dfe 2",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "Gr\u00c4\u201a\u00c2\u00b6\u00c4\u201a\u0139\u015fe",
+"expected": {
+"original": "Gr\u00c4\u201a\u00c2\u00b6\u00c4\u201a\u0139\u015fe",
+"fixed": "Gr\u00f6\u00dfe",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Caf\u00e9",
+"expected": null
+},
+{
+"input": "Caf\u00c3\u00a9",
+"expected": {
+"original": "Caf\u00c3\u00a9",
+"fixed": "Caf\u00e9",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Caf\u00c3\u00a9 2",
+"expected": {
+"original": "Salon Caf\u00c3\u00a9 2",
+"fixed": "Salon Caf\u00e9 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Caf\u00c3\u0083\u00c2\u00a9",
+"expected": {
+"original": "Caf\u00c3\u0083\u00c2\u00a9",
+"fixed": "Caf\u00e9",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Caf\u00c3\u0192\u00c2\u00a9",
+"expected": {
+"original": "Caf\u00c3\u0192\u00c2\u00a9",
+"fixed": "Caf\u00e9",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Caf\u0102\u00a9",
+"expected": {
+"original": "Caf\u0102\u00a9",
+"fixed": "Caf\u00e9",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "Salon Caf\u0102\u00a9 2",
+"expected": {
+"original": "Salon Caf\u0102\u00a9 2",
+"fixed": "Salon Caf\u00e9 2",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "Caf\u00c4\u201a\u00c2\u00a9",
+"expected": {
+"original": "Caf\u00c4\u201a\u00c2\u00a9",
+"fixed": "Caf\u00e9",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "na\u00efve",
+"expected": null
+},
+{
+"input": "na\u00c3\u00afve",
+"expected": {
+"original": "na\u00c3\u00afve",
+"fixed": "na\u00efve",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon na\u00c3\u00afve 2",
+"expected": {
+"original": "Salon na\u00c3\u00afve 2",
+"fixed": "Salon na\u00efve 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "na\u00c3\u0083\u00c2\u00afve",
+"expected": {
+"original": "na\u00c3\u0083\u00c2\u00afve",
+"fixed": "na\u00efve",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "na\u00c3\u0192\u00c2\u00afve",
+"expected": {
+"original": "na\u00c3\u0192\u00c2\u00afve",
+"fixed": "na\u00efve",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "na\u0102\u017bve",
+"expected": {
+"original": "na\u0102\u017bve",
+"fixed": "na\u00efve",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "Salon na\u0102\u017bve 2",
+"expected": {
+"original": "Salon na\u0102\u017bve 2",
+"fixed": "Salon na\u00efve 2",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "na\u00c4\u201a\u0139\u00bbve",
+"expected": {
+"original": "na\u00c4\u201a\u0139\u00bbve",
+"fixed": "na\u00efve",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u201eCytat\u201d",
+"expected": null
+},
+{
+"input": "\u00e2\u0080\u009eCytat\u00e2\u0080\u009d",
+"expected": {
+"original": "\u00e2\u0080\u009eCytat\u00e2\u0080\u009d",
+"fixed": "\u201eCytat\u201d",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u0080\u009eCytat\u00e2\u0080\u009d 2",
+"expected": {
+"original": "Salon \u00e2\u0080\u009eCytat\u00e2\u0080\u009d 2",
+"fixed": "Salon \u201eCytat\u201d 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00a2\u00c2\u0080\u00c2\u009eCytat\u00c3\u00a2\u00c2\u0080\u00c2\u009d",
+"expected": {
+"original": "\u00c3\u00a2\u00c2\u0080\u00c2\u009eCytat\u00c3\u00a2\u00c2\u0080\u00c2\u009d",
+"fixed": "\u201eCytat\u201d",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u20ac\u017eCytat\u00e2\u20ac\u0165",
+"expected": {
+"original": "\u00e2\u20ac\u017eCytat\u00e2\u20ac\u0165",
+"fixed": "\u201eCytat\u201d",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u20ac\u017eCytat\u00e2\u20ac\u0165 2",
+"expected": {
+"original": "Salon \u00e2\u20ac\u017eCytat\u00e2\u20ac\u0165 2",
+"fixed": "Salon \u201eCytat\u201d 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0102\u02d8\u00e2\u201a\u00ac\u0139\u013eCytat\u0102\u02d8\u00e2\u201a\u00ac\u0139\u0104",
+"expected": {
+"original": "\u0102\u02d8\u00e2\u201a\u00ac\u0139\u013eCytat\u0102\u02d8\u00e2\u201a\u00ac\u0139\u0104",
+"fixed": "\u201eCytat\"",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Czekam\u2026",
+"expected": null
+},
+{
+"input": "Czekam\u00e2\u0080\u00a6",
+"expected": {
+"original": "Czekam\u00e2\u0080\u00a6",
+"fixed": "Czekam\u2026",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Czekam\u00e2\u0080\u00a6 2",
+"expected": {
+"original": "Salon Czekam\u00e2\u0080\u00a6 2",
+"fixed": "Salon Czekam\u2026 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Czekam\u00c3\u00a2\u00c2\u0080\u00c2\u00a6",
+"expected": {
+"original": "Czekam\u00c3\u00a2\u00c2\u0080\u00c2\u00a6",
+"fixed": "Czekam\u2026",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Czekam\u00e2\u20ac\u00a6",
+"expected": {
+"original": "Czekam\u00e2\u20ac\u00a6",
+"fixed": "Czekam\u2026",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Czekam\u00e2\u20ac\u00a6 2",
+"expected": {
+"original": "Salon Czekam\u00e2\u20ac\u00a6 2",
+"fixed": "Salon Czekam\u2026 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Czekam\u00c3\u00a2\u00e2\u201a\u00ac\u00c2\u00a6",
+"expected": {
+"original": "Czekam\u00c3\u00a2\u00e2\u201a\u00ac\u00c2\u00a6",
+"fixed": "Czekam...",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Czekam\u0102\u02d8\u00e2\u201a\u00ac\u00c2\u00a6",
+"expected": {
+"original": "Czekam\u0102\u02d8\u00e2\u201a\u00ac\u00c2\u00a6",
+"fixed": "Czekam...",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u20ac 5",
+"expected": null
+},
+{
+"input": "\u00e2\u0082\u00ac 5",
+"expected": {
+"original": "\u00e2\u0082\u00ac 5",
+"fixed": "\u20ac 5",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u0082\u00ac 5 2",
+"expected": {
+"original": "Salon \u00e2\u0082\u00ac 5 2",
+"fixed": "Salon \u20ac 5 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00a2\u00c2\u0082\u00c2\u00ac 5",
+"expected": {
+"original": "\u00c3\u00a2\u00c2\u0082\u00c2\u00ac 5",
+"fixed": "\u00e2\u0082\u00ac 5",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u201a\u00ac 5",
+"expected": {
+"original": "\u00e2\u201a\u00ac 5",
+"fixed": "\u20ac 5",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u201a\u00ac 5 2",
+"expected": {
+"original": "Salon \u00e2\u201a\u00ac 5 2",
+"fixed": "Salon \u20ac 5 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00a2\u00e2\u20ac\u0161\u00c2\u00ac 5",
+"expected": {
+"original": "\u00c3\u00a2\u00e2\u20ac\u0161\u00c2\u00ac 5",
+"fixed": "\u00e2\u201a\u00ac 5",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0102\u02d8\u00e2\u20ac\u0161\u00c2\u00ac 5",
+"expected": {
+"original": "\u0102\u02d8\u00e2\u20ac\u0161\u00c2\u00ac 5",
+"fixed": "\u00e2\u201a\u00ac 5",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+"expected": null
+},
+{
+"input": "Za\u00c5\u00bc\u00c3\u00b3\u00c5\u0082\u00c4\u0087 g\u00c4\u0099\u00c5\u009bl\u00c4\u0085 ja\u00c5\u00ba\u00c5\u0084",
+"expected": {
+"original": "Za\u00c5\u00bc\u00c3\u00b3\u00c5\u0082\u00c4\u0087 g\u00c4\u0099\u00c5\u009bl\u00c4\u0085 ja\u00c5\u00ba\u00c5\u0084",
+"fixed": "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Za\u00c5\u00bc\u00c3\u00b3\u00c5\u0082\u00c4\u0087 g\u00c4\u0099\u00c5\u009bl\u00c4\u0085 ja\u00c5\u00ba\u00c5\u0084 2",
+"expected": {
+"original": "Salon Za\u00c5\u00bc\u00c3\u00b3\u00c5\u0082\u00c4\u0087 g\u00c4\u0099\u00c5\u009bl\u00c4\u0085 ja\u00c5\u00ba\u00c5\u0084 2",
+"fixed": "Salon Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Za\u00c3\u0085\u00c2\u00bc\u00c3\u0083\u00c2\u00b3\u00c3\u0085\u00c2\u0082\u00c3\u0084\u00c2\u0087 g\u00c3\u0084\u00c2\u0099\u00c3\u0085\u00c2\u009bl\u00c3\u0084\u00c2\u0085 ja\u00c3\u0085\u00c2\u00ba\u00c3\u0085\u00c2\u0084",
+"expected": {
+"original": "Za\u00c3\u0085\u00c2\u00bc\u00c3\u0083\u00c2\u00b3\u00c3\u0085\u00c2\u0082\u00c3\u0084\u00c2\u0087 g\u00c3\u0084\u00c2\u0099\u00c3\u0085\u00c2\u009bl\u00c3\u0084\u00c2\u0085 ja\u00c3\u0085\u00c2\u00ba\u00c3\u0085\u00c2\u0084",
+"fixed": "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Za\u00c5\u00bc\u00c3\u00b3\u00c5\u201a\u00c4\u2021 g\u00c4\u2122\u00c5\u203al\u00c4\u2026 ja\u00c5\u00ba\u00c5\u201e",
+"expected": {
+"original": "Za\u00c5\u00bc\u00c3\u00b3\u00c5\u201a\u00c4\u2021 g\u00c4\u2122\u00c5\u203al\u00c4\u2026 ja\u00c5\u00ba\u00c5\u201e",
+"fixed": "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Za\u00c5\u00bc\u00c3\u00b3\u00c5\u201a\u00c4\u2021 g\u00c4\u2122\u00c5\u203al\u00c4\u2026 ja\u00c5\u00ba\u00c5\u201e 2",
+"expected": {
+"original": "Salon Za\u00c5\u00bc\u00c3\u00b3\u00c5\u201a\u00c4\u2021 g\u00c4\u2122\u00c5\u203al\u00c4\u2026 ja\u00c5\u00ba\u00c5\u201e 2",
+"fixed": "Salon Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Za\u00c3\u2026\u00c2\u00bc\u00c3\u0192\u00c2\u00b3\u00c3\u2026\u00e2\u20ac\u0161\u00c3\u201e\u00e2\u20ac\u00a1 g\u00c3\u201e\u00e2\u201e\u00a2\u00c3\u2026\u00e2\u20ac\u00bal\u00c3\u201e\u00e2\u20ac\u00a6 ja\u00c3\u2026\u00c2\u00ba\u00c3\u2026\u00e2\u20ac\u017e",
+"expected": {
+"original": "Za\u00c3\u2026\u00c2\u00bc\u00c3\u0192\u00c2\u00b3\u00c3\u2026\u00e2\u20ac\u0161\u00c3\u201e\u00e2\u20ac\u00a1 g\u00c3\u201e\u00e2\u201e\u00a2\u00c3\u2026\u00e2\u20ac\u00bal\u00c3\u201e\u00e2\u20ac\u00a6 ja\u00c3\u2026\u00c2\u00ba\u00c3\u2026\u00e2\u20ac\u017e",
+"fixed": "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Za\u0139\u013d\u0102\u0142\u0139\u201a\u00c4\u2021 g\u00c4\u2122\u0139\u203al\u00c4\u2026 ja\u0139\u015f\u0139\u201e",
+"expected": {
+"original": "Za\u0139\u013d\u0102\u0142\u0139\u201a\u00c4\u2021 g\u00c4\u2122\u0139\u203al\u00c4\u2026 ja\u0139\u015f\u0139\u201e",
+"fixed": "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Za\u0139\u013d\u0102\u0142\u0139\u201a\u00c4\u2021 g\u00c4\u2122\u0139\u203al\u00c4\u2026 ja\u0139\u015f\u0139\u201e 2",
+"expected": {
+"original": "Salon Za\u0139\u013d\u0102\u0142\u0139\u201a\u00c4\u2021 g\u00c4\u2122\u0139\u203al\u00c4\u2026 ja\u0139\u015f\u0139\u201e 2",
+"fixed": "Salon Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Za\u00c4\u0105\u00c4\u02dd\u00c4\u201a\u0139\u201a\u00c4\u0105\u00e2\u20ac\u0161\u0102\u201e\u00e2\u20ac\u02c7 g\u0102\u201e\u00e2\u201e\u02d8\u00c4\u0105\u00e2\u20ac\u015fl\u0102\u201e\u00e2\u20ac\u00a6 ja\u00c4\u0105\u0139\u017a\u00c4\u0105\u00e2\u20ac\u017e",
+"expected": {
+"original": "Za\u00c4\u0105\u00c4\u02dd\u00c4\u201a\u0139\u201a\u00c4\u0105\u00e2\u20ac\u0161\u0102\u201e\u00e2\u20ac\u02c7 g\u0102\u201e\u00e2\u201e\u02d8\u00c4\u0105\u00e2\u20ac\u015fl\u0102\u201e\u00e2\u20ac\u00a6 ja\u00c4\u0105\u0139\u017a\u00c4\u0105\u00e2\u20ac\u017e",
+"fixed": "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u2192 status",
+"expected": null
+},
+{
+"input": "\u00e2\u0086\u0092 status",
+"expected": {
+"original": "\u00e2\u0086\u0092 status",
+"fixed": "\u2192 status",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u0086\u0092 status 2",
+"expected": {
+"original": "Salon \u00e2\u0086\u0092 status 2",
+"fixed": "Salon \u2192 status 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00a2\u00c2\u0086\u00c2\u0092 status",
+"expected": {
+"original": "\u00c3\u00a2\u00c2\u0086\u00c2\u0092 status",
+"fixed": "\u2192 status",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2020\u2019 status",
+"expected": {
+"original": "\u00e2\u2020\u2019 status",
+"fixed": "\u2192 status",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u2020\u2019 status 2",
+"expected": {
+"original": "Salon \u00e2\u2020\u2019 status 2",
+"fixed": "Salon \u2192 status 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00a2\u00e2\u20ac\u00a0\u00e2\u20ac\u2122 status",
+"expected": {
+"original": "\u00c3\u00a2\u00e2\u20ac\u00a0\u00e2\u20ac\u2122 status",
+"fixed": "\u2192 status",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0102\u02d8\u00e2\u20ac\u00a0\u00e2\u20ac\u2122 status",
+"expected": {
+"original": "\u0102\u02d8\u00e2\u20ac\u00a0\u00e2\u20ac\u2122 status",
+"fixed": "\u2192 status",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u2713 ok",
+"expected": null
+},
+{
+"input": "\u00e2\u009c\u0093 ok",
+"expected": {
+"original": "\u00e2\u009c\u0093 ok",
+"fixed": "\u2713 ok",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u009c\u0093 ok 2",
+"expected": {
+"original": "Salon \u00e2\u009c\u0093 ok 2",
+"fixed": "Salon \u2713 ok 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00a2\u00c2\u009c\u00c2\u0093 ok",
+"expected": {
+"original": "\u00c3\u00a2\u00c2\u009c\u00c2\u0093 ok",
+"fixed": "\u2713 ok",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0153\u201c ok",
+"expected": {
+"original": "\u00e2\u0153\u201c ok",
+"fixed": "\u2713 ok",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u0153\u201c ok 2",
+"expected": {
+"original": "Salon \u00e2\u0153\u201c ok 2",
+"fixed": "Salon \u2713 ok 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00a2\u00c5\u201c\u00e2\u20ac\u0153 ok",
+"expected": {
+"original": "\u00c3\u00a2\u00c5\u201c\u00e2\u20ac\u0153 ok",
+"fixed": "\u2713 ok",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u015b\u201c ok",
+"expected": {
+"original": "\u00e2\u015b\u201c ok",
+"fixed": "\u2713 ok",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u015b\u201c ok 2",
+"expected": {
+"original": "Salon \u00e2\u015b\u201c ok 2",
+"fixed": "Salon \u2713 ok 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0102\u02d8\u0139\u203a\u00e2\u20ac\u015b ok",
+"expected": {
+"original": "\u0102\u02d8\u0139\u203a\u00e2\u20ac\u015b ok",
+"fixed": "\u2713 ok",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u26a1 Energia",
+"expected": null
+},
+{
+"input": "\u00e2\u009a\u00a1 Energia",
+"expected": {
+"original": "\u00e2\u009a\u00a1 Energia",
+"fixed": "\u26a1 Energia",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u009a\u00a1 Energia 2",
+"expected": {
+"original": "Salon \u00e2\u009a\u00a1 Energia 2",
+"fixed": "Salon \u26a1 Energia 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00a2\u00c2\u009a\u00c2\u00a1 Energia",
+"expected": {
+"original": "\u00c3\u00a2\u00c2\u009a\u00c2\u00a1 Energia",
+"fixed": "\u26a1 Energia",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0161\u00a1 Energia",
+"expected": {
+"original": "\u00e2\u0161\u00a1 Energia",
+"fixed": "\u26a1 Energia",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u0161\u00a1 Energia 2",
+"expected": {
+"original": "Salon \u00e2\u0161\u00a1 Energia 2",
+"fixed": "Salon \u26a1 Energia 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00a2\u00c5\u00a1\u00c2\u00a1 Energia",
+"expected": {
+"original": "\u00c3\u00a2\u00c5\u00a1\u00c2\u00a1 Energia",
+"fixed": "\u26a1 Energia",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0161\u02c7 Energia",
+"expected": {
+"original": "\u00e2\u0161\u02c7 Energia",
+"fixed": "\u26a1 Energia",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u0161\u02c7 Energia 2",
+"expected": {
+"original": "Salon \u00e2\u0161\u02c7 Energia 2",
+"fixed": "Salon \u26a1 Energia 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0102\u02d8\u0139\u02c7\u00cb\u2021 Energia",
+"expected": {
+"original": "\u0102\u02d8\u0139\u02c7\u00cb\u2021 Energia",
+"fixed": "\u00e2\u0161\u00cb\u2021 Energia",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u041f\u0440\u0438\u0432\u0435\u0442",
+"expected": null
+},
+{
+"input": "\u00d0\u009f\u00d1\u0080\u00d0\u00b8\u00d0\u00b2\u00d0\u00b5\u00d1\u0082",
+"expected": {
+"original": "\u00d0\u009f\u00d1\u0080\u00d0\u00b8\u00d0\u00b2\u00d0\u00b5\u00d1\u0082",
+"fixed": "\u041f\u0440\u0438\u0432\u0435\u0442",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00d0\u009f\u00d1\u0080\u00d0\u00b8\u00d0\u00b2\u00d0\u00b5\u00d1\u0082 2",
+"expected": {
+"original": "Salon \u00d0\u009f\u00d1\u0080\u00d0\u00b8\u00d0\u00b2\u00d0\u00b5\u00d1\u0082 2",
+"fixed": "Salon \u041f\u0440\u0438\u0432\u0435\u0442 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0090\u00c2\u009f\u00c3\u0091\u00c2\u0080\u00c3\u0090\u00c2\u00b8\u00c3\u0090\u00c2\u00b2\u00c3\u0090\u00c2\u00b5\u00c3\u0091\u00c2\u0082",
+"expected": {
+"original": "\u00c3\u0090\u00c2\u009f\u00c3\u0091\u00c2\u0080\u00c3\u0090\u00c2\u00b8\u00c3\u0090\u00c2\u00b2\u00c3\u0090\u00c2\u00b5\u00c3\u0091\u00c2\u0082",
+"fixed": "\u00d0\u009f\u00d1\u0080\u00d0\u00b8\u00d0\u00b2\u00d0\u00b5\u00d1\u0082",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00d0\u0178\u00d1\u20ac\u00d0\u00b8\u00d0\u00b2\u00d0\u00b5\u00d1\u201a",
+"expected": {
+"original": "\u00d0\u0178\u00d1\u20ac\u00d0\u00b8\u00d0\u00b2\u00d0\u00b5\u00d1\u201a",
+"fixed": "\u041f\u0440\u0438\u0432\u0435\u0442",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00d0\u0178\u00d1\u20ac\u00d0\u00b8\u00d0\u00b2\u00d0\u00b5\u00d1\u201a 2",
+"expected": {
+"original": "Salon \u00d0\u0178\u00d1\u20ac\u00d0\u00b8\u00d0\u00b2\u00d0\u00b5\u00d1\u201a 2",
+"fixed": "Salon \u041f\u0440\u0438\u0432\u0435\u0442 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0110\u017a\u0143\u20ac\u0110\u00b8\u0110\u02db\u0110\u00b5\u0143\u201a",
+"expected": null
+},
+{
+"input": "Salon \u0110\u017a\u0143\u20ac\u0110\u00b8\u0110\u02db\u0110\u00b5\u0143\u201a 2",
+"expected": null
+},
+{
+"input": "\u0391\u0392\u0393",
+"expected": null
+},
+{
+"input": "\u00ce\u0091\u00ce\u0092\u00ce\u0093",
+"expected": null
+},
+{
+"input": "Salon \u00ce\u0091\u00ce\u0092\u00ce\u0093 2",
+"expected": null
+},
+{
+"input": "\u00c3\u008e\u00c2\u0091\u00c3\u008e\u00c2\u0092\u00c3\u008e\u00c2\u0093",
+"expected": {
+"original": "\u00c3\u008e\u00c2\u0091\u00c3\u008e\u00c2\u0092\u00c3\u008e\u00c2\u0093",
+"fixed": "\u00ce\u0091\u00ce\u0092\u00ce\u0093",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00ce\u2018\u00ce\u2019\u00ce\u201c",
+"expected": null
+},
+{
+"input": "Salon \u00ce\u2018\u00ce\u2019\u00ce\u201c 2",
+"expected": null
+},
+{
+"input": "\u00c3\u017d\u00e2\u20ac\u02dc\u00c3\u017d\u00e2\u20ac\u2122\u00c3\u017d\u00e2\u20ac\u0153",
+"expected": {
+"original": "\u00c3\u017d\u00e2\u20ac\u02dc\u00c3\u017d\u00e2\u20ac\u2122\u00c3\u017d\u00e2\u20ac\u0153",
+"fixed": "\u00ce\u2018\u00ce\u2019\u00ce\u201c",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0105\u0119\u015b\u0107\u017c\u017a\u0144\u00f3\u0142 \u0104\u0118\u015a\u0106\u017b\u0179\u0143\u00d3\u0141",
+"expected": null
+},
+{
+"input": "\u00c4\u0085\u00c4\u0099\u00c5\u009b\u00c4\u0087\u00c5\u00bc\u00c5\u00ba\u00c5\u0084\u00c3\u00b3\u00c5\u0082 \u00c4\u0084\u00c4\u0098\u00c5\u009a\u00c4\u0086\u00c5\u00bb\u00c5\u00b9\u00c5\u0083\u00c3\u0093\u00c5\u0081",
+"expected": {
+"original": "\u00c4\u0085\u00c4\u0099\u00c5\u009b\u00c4\u0087\u00c5\u00bc\u00c5\u00ba\u00c5\u0084\u00c3\u00b3\u00c5\u0082 \u00c4\u0084\u00c4\u0098\u00c5\u009a\u00c4\u0086\u00c5\u00bb\u00c5\u00b9\u00c5\u0083\u00c3\u0093\u00c5\u0081",
+"fixed": "\u0105\u0119\u015b\u0107\u017c\u017a\u0144\u00f3\u0142 \u0104\u0118\u015a\u0106\u017b\u0179\u0143\u00d3\u0141",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c4\u0085\u00c4\u0099\u00c5\u009b\u00c4\u0087\u00c5\u00bc\u00c5\u00ba\u00c5\u0084\u00c3\u00b3\u00c5\u0082 \u00c4\u0084\u00c4\u0098\u00c5\u009a\u00c4\u0086\u00c5\u00bb\u00c5\u00b9\u00c5\u0083\u00c3\u0093\u00c5\u0081 2",
+"expected": {
+"original": "Salon \u00c4\u0085\u00c4\u0099\u00c5\u009b\u00c4\u0087\u00c5\u00bc\u00c5\u00ba\u00c5\u0084\u00c3\u00b3\u00c5\u0082 \u00c4\u0084\u00c4\u0098\u00c5\u009a\u00c4\u0086\u00c5\u00bb\u00c5\u00b9\u00c5\u0083\u00c3\u0093\u00c5\u0081 2",
+"fixed": "Salon \u0105\u0119\u015b\u0107\u017c\u017a\u0144\u00f3\u0142 \u0104\u0118\u015a\u0106\u017b\u0179\u0143\u00d3\u0141 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0084\u00c2\u0085\u00c3\u0084\u00c2\u0099\u00c3\u0085\u00c2\u009b\u00c3\u0084\u00c2\u0087\u00c3\u0085\u00c2\u00bc\u00c3\u0085\u00c2\u00ba\u00c3\u0085\u00c2\u0084\u00c3\u0083\u00c2\u00b3\u00c3\u0085\u00c2\u0082 \u00c3\u0084\u00c2\u0084\u00c3\u0084\u00c2\u0098\u00c3\u0085\u00c2\u009a\u00c3\u0084\u00c2\u0086\u00c3\u0085\u00c2\u00bb\u00c3\u0085\u00c2\u00b9\u00c3\u0085\u00c2\u0083\u00c3\u0083\u00c2\u0093\u00c3\u0085\u00c2\u0081",
+"expected": {
+"original": "\u00c3\u0084\u00c2\u0085\u00c3\u0084\u00c2\u0099\u00c3\u0085\u00c2\u009b\u00c3\u0084\u00c2\u0087\u00c3\u0085\u00c2\u00bc\u00c3\u0085\u00c2\u00ba\u00c3\u0085\u00c2\u0084\u00c3\u0083\u00c2\u00b3\u00c3\u0085\u00c2\u0082 \u00c3\u0084\u00c2\u0084\u00c3\u0084\u00c2\u0098\u00c3\u0085\u00c2\u009a\u00c3\u0084\u00c2\u0086\u00c3\u0085\u00c2\u00bb\u00c3\u0085\u00c2\u00b9\u00c3\u0085\u00c2\u0083\u00c3\u0083\u00c2\u0093\u00c3\u0085\u00c2\u0081",
+"fixed": "\u0105\u0119\u015b\u0107\u017c\u017a\u0144\u00f3\u0142 \u0104\u0118\u015a\u0106\u017b\u0179\u0143\u00d3\u0141",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\udd12 Zamek",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u0094\u0092 Zamek",
+"expected": {
+"original": "\u00f0\u009f\u0094\u0092 Zamek",
+"fixed": "\ud83d\udd12 Zamek",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00f0\u009f\u0094\u0092 Zamek 2",
+"expected": {
+"original": "Salon \u00f0\u009f\u0094\u0092 Zamek 2",
+"fixed": "Salon \ud83d\udd12 Zamek 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00b0\u00c2\u009f\u00c2\u0094\u00c2\u0092 Zamek",
+"expected": {
+"original": "\u00c3\u00b0\u00c2\u009f\u00c2\u0094\u00c2\u0092 Zamek",
+"fixed": "\ud83d\udd12 Zamek",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u201d\u2019 Zamek",
+"expected": {
+"original": "\u00f0\u0178\u201d\u2019 Zamek",
+"fixed": "\ud83d\udd12 Zamek",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00f0\u0178\u201d\u2019 Zamek 2",
+"expected": {
+"original": "Salon \u00f0\u0178\u201d\u2019 Zamek 2",
+"fixed": "Salon \ud83d\udd12 Zamek 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u201d\u2019 Zamek",
+"expected": {
+"original": "\u0111\u017a\u201d\u2019 Zamek",
+"fixed": "\ud83d\udd12 Zamek",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u0111\u017a\u201d\u2019 Zamek 2",
+"expected": {
+"original": "Salon \u0111\u017a\u201d\u2019 Zamek 2",
+"fixed": "Salon \ud83d\udd12 Zamek 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u2018\u0139\u015f\u00e2\u20ac\u0165\u00e2\u20ac\u2122 Zamek",
+"expected": {
+"original": "\u00c4\u2018\u0139\u015f\u00e2\u20ac\u0165\u00e2\u20ac\u2122 Zamek",
+"fixed": "\ud83d\udd12 Zamek",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\udca1 Lampa",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u0092\u00a1 Lampa",
+"expected": {
+"original": "\u00f0\u009f\u0092\u00a1 Lampa",
+"fixed": "\ud83d\udca1 Lampa",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00f0\u009f\u0092\u00a1 Lampa 2",
+"expected": {
+"original": "Salon \u00f0\u009f\u0092\u00a1 Lampa 2",
+"fixed": "Salon \ud83d\udca1 Lampa 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00b0\u00c2\u009f\u00c2\u0092\u00c2\u00a1 Lampa",
+"expected": {
+"original": "\u00c3\u00b0\u00c2\u009f\u00c2\u0092\u00c2\u00a1 Lampa",
+"fixed": "\ud83d\udca1 Lampa",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2019\u00a1 Lampa",
+"expected": {
+"original": "\u00f0\u0178\u2019\u00a1 Lampa",
+"fixed": "\ud83d\udca1 Lampa",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00f0\u0178\u2019\u00a1 Lampa 2",
+"expected": {
+"original": "Salon \u00f0\u0178\u2019\u00a1 Lampa 2",
+"fixed": "Salon \ud83d\udca1 Lampa 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00b0\u00c5\u00b8\u00e2\u20ac\u2122\u00c2\u00a1 Lampa",
+"expected": {
+"original": "\u00c3\u00b0\u00c5\u00b8\u00e2\u20ac\u2122\u00c2\u00a1 Lampa",
+"fixed": "\ud83d\udca1 Lampa",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u2019\u02c7 Lampa",
+"expected": {
+"original": "\u0111\u017a\u2019\u02c7 Lampa",
+"fixed": "\ud83d\udca1 Lampa",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u0111\u017a\u2019\u02c7 Lampa 2",
+"expected": {
+"original": "Salon \u0111\u017a\u2019\u02c7 Lampa 2",
+"fixed": "Salon \ud83d\udca1 Lampa 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u2018\u0139\u015f\u00e2\u20ac\u2122\u00cb\u2021 Lampa",
+"expected": {
+"original": "\u00c4\u2018\u0139\u015f\u00e2\u20ac\u2122\u00cb\u2021 Lampa",
+"fixed": "\ud83d\udca1 Lampa",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83c\udfe0 Dom",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u008f\u00a0 Dom",
+"expected": {
+"original": "\u00f0\u009f\u008f\u00a0 Dom",
+"fixed": "\ud83c\udfe0 Dom",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00f0\u009f\u008f\u00a0 Dom 2",
+"expected": {
+"original": "Salon \u00f0\u009f\u008f\u00a0 Dom 2",
+"fixed": "Salon \ud83c\udfe0 Dom 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00b0\u00c2\u009f\u00c2\u008f\u00c2\u00a0 Dom",
+"expected": {
+"original": "\u00c3\u00b0\u00c2\u009f\u00c2\u008f\u00c2\u00a0 Dom",
+"fixed": "\ud83c\udfe0 Dom",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0179\u00a0 Dom",
+"expected": {
+"original": "\u0111\u017a\u0179\u00a0 Dom",
+"fixed": "\ud83c\udfe0 Dom",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u0111\u017a\u0179\u00a0 Dom 2",
+"expected": {
+"original": "Salon \u0111\u017a\u0179\u00a0 Dom 2",
+"fixed": "Salon \ud83c\udfe0 Dom 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u2018\u0139\u015f\u0139\u0105\u00c2\u00a0 Dom",
+"expected": {
+"original": "\u00c4\u2018\u0139\u015f\u0139\u0105\u00c2\u00a0 Dom",
+"fixed": "\ud83c\udfe0 Dom",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Wilgotno\u015b\u0107 %",
+"expected": null
+},
+{
+"input": "Wilgotno\u00c5\u009b\u00c4\u0087 %",
+"expected": {
+"original": "Wilgotno\u00c5\u009b\u00c4\u0087 %",
+"fixed": "Wilgotno\u015b\u0107 %",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Wilgotno\u00c5\u009b\u00c4\u0087 % 2",
+"expected": {
+"original": "Salon Wilgotno\u00c5\u009b\u00c4\u0087 % 2",
+"fixed": "Salon Wilgotno\u015b\u0107 % 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Wilgotno\u00c3\u0085\u00c2\u009b\u00c3\u0084\u00c2\u0087 %",
+"expected": {
+"original": "Wilgotno\u00c3\u0085\u00c2\u009b\u00c3\u0084\u00c2\u0087 %",
+"fixed": "Wilgotno\u015b\u0107 %",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Wilgotno\u00c5\u203a\u00c4\u2021 %",
+"expected": {
+"original": "Wilgotno\u00c5\u203a\u00c4\u2021 %",
+"fixed": "Wilgotno\u015b\u0107 %",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Wilgotno\u00c5\u203a\u00c4\u2021 % 2",
+"expected": {
+"original": "Salon Wilgotno\u00c5\u203a\u00c4\u2021 % 2",
+"fixed": "Salon Wilgotno\u015b\u0107 % 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Wilgotno\u00c3\u2026\u00e2\u20ac\u00ba\u00c3\u201e\u00e2\u20ac\u00a1 %",
+"expected": {
+"original": "Wilgotno\u00c3\u2026\u00e2\u20ac\u00ba\u00c3\u201e\u00e2\u20ac\u00a1 %",
+"fixed": "Wilgotno\u015b\u0107 %",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Wilgotno\u0139\u203a\u00c4\u2021 %",
+"expected": {
+"original": "Wilgotno\u0139\u203a\u00c4\u2021 %",
+"fixed": "Wilgotno\u015b\u0107 %",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Wilgotno\u0139\u203a\u00c4\u2021 % 2",
+"expected": {
+"original": "Salon Wilgotno\u0139\u203a\u00c4\u2021 % 2",
+"fixed": "Salon Wilgotno\u015b\u0107 % 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Wilgotno\u00c4\u0105\u00e2\u20ac\u015f\u0102\u201e\u00e2\u20ac\u02c7 %",
+"expected": {
+"original": "Wilgotno\u00c4\u0105\u00e2\u20ac\u015f\u0102\u201e\u00e2\u20ac\u02c7 %",
+"fixed": "Wilgotno\u015b\u0107 %",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Se\u00f1al",
+"expected": null
+},
+{
+"input": "Se\u00c3\u00b1al",
+"expected": {
+"original": "Se\u00c3\u00b1al",
+"fixed": "Se\u00f1al",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Se\u00c3\u00b1al 2",
+"expected": {
+"original": "Salon Se\u00c3\u00b1al 2",
+"fixed": "Salon Se\u00f1al 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Se\u00c3\u0083\u00c2\u00b1al",
+"expected": {
+"original": "Se\u00c3\u0083\u00c2\u00b1al",
+"fixed": "Se\u00f1al",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Se\u00c3\u0192\u00c2\u00b1al",
+"expected": {
+"original": "Se\u00c3\u0192\u00c2\u00b1al",
+"fixed": "Se\u00f1al",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Se\u0102\u00b1al",
+"expected": {
+"original": "Se\u0102\u00b1al",
+"fixed": "Se\u00f1al",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "Salon Se\u0102\u00b1al 2",
+"expected": {
+"original": "Salon Se\u0102\u00b1al 2",
+"fixed": "Salon Se\u00f1al 2",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "Se\u00c4\u201a\u00c2\u00b1al",
+"expected": {
+"original": "Se\u00c4\u201a\u00c2\u00b1al",
+"fixed": "Se\u00f1al",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c6r\u00f8",
+"expected": null
+},
+{
+"input": "\u00c3\u0086r\u00c3\u00b8",
+"expected": {
+"original": "\u00c3\u0086r\u00c3\u00b8",
+"fixed": "\u00c6r\u00f8",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c3\u0086r\u00c3\u00b8 2",
+"expected": {
+"original": "Salon \u00c3\u0086r\u00c3\u00b8 2",
+"fixed": "Salon \u00c6r\u00f8 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0083\u00c2\u0086r\u00c3\u0083\u00c2\u00b8",
+"expected": {
+"original": "\u00c3\u0083\u00c2\u0086r\u00c3\u0083\u00c2\u00b8",
+"fixed": "\u00c6r\u00f8",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u2020r\u00c3\u00b8",
+"expected": {
+"original": "\u00c3\u2020r\u00c3\u00b8",
+"fixed": "\u00c6r\u00f8",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c3\u2020r\u00c3\u00b8 2",
+"expected": {
+"original": "Salon \u00c3\u2020r\u00c3\u00b8 2",
+"fixed": "Salon \u00c6r\u00f8 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0192\u00e2\u20ac\u00a0r\u00c3\u0192\u00c2\u00b8",
+"expected": {
+"original": "\u00c3\u0192\u00e2\u20ac\u00a0r\u00c3\u0192\u00c2\u00b8",
+"fixed": "\u00c6r\u00f8",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0102\u2020r\u0102\u00b8",
+"expected": {
+"original": "\u0102\u2020r\u0102\u00b8",
+"fixed": "\u00c6r\u00f8",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u0102\u2020r\u0102\u00b8 2",
+"expected": {
+"original": "Salon \u0102\u2020r\u0102\u00b8 2",
+"fixed": "Salon \u00c6r\u00f8 2",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u201a\u00e2\u20ac\u00a0r\u00c4\u201a\u00c2\u00b8",
+"expected": {
+"original": "\u00c4\u201a\u00e2\u20ac\u00a0r\u00c4\u201a\u00c2\u00b8",
+"fixed": "\u00c6r\u00f8",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00a9\u00ae\u2122",
+"expected": null
+},
+{
+"input": "\u00c2\u00a9\u00c2\u00ae\u00e2\u0084\u00a2",
+"expected": {
+"original": "\u00c2\u00a9\u00c2\u00ae\u00e2\u0084\u00a2",
+"fixed": "\u00a9\u00ae\u2122",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c2\u00a9\u00c2\u00ae\u00e2\u0084\u00a2 2",
+"expected": {
+"original": "Salon \u00c2\u00a9\u00c2\u00ae\u00e2\u0084\u00a2 2",
+"fixed": "Salon \u00a9\u00ae\u2122 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0082\u00c2\u00a9\u00c3\u0082\u00c2\u00ae\u00c3\u00a2\u00c2\u0084\u00c2\u00a2",
+"expected": {
+"original": "\u00c3\u0082\u00c2\u00a9\u00c3\u0082\u00c2\u00ae\u00c3\u00a2\u00c2\u0084\u00c2\u00a2",
+"fixed": "\u00a9\u00ae\u00e2\u0084\u00a2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c2\u00a9\u00c2\u00ae\u00e2\u201e\u00a2",
+"expected": {
+"original": "\u00c2\u00a9\u00c2\u00ae\u00e2\u201e\u00a2",
+"fixed": "\u00a9\u00ae\u2122",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c2\u00a9\u00c2\u00ae\u00e2\u201e\u00a2 2",
+"expected": {
+"original": "Salon \u00c2\u00a9\u00c2\u00ae\u00e2\u201e\u00a2 2",
+"fixed": "Salon \u00a9\u00ae\u2122 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u201a\u00c2\u00a9\u00c3\u201a\u00c2\u00ae\u00c3\u00a2\u00e2\u20ac\u017e\u00c2\u00a2",
+"expected": {
+"original": "\u00c3\u201a\u00c2\u00a9\u00c3\u201a\u00c2\u00ae\u00c3\u00a2\u00e2\u20ac\u017e\u00c2\u00a2",
+"fixed": "\u00a9\u00ae\u00e2\u201e\u00a2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c2\u00a9\u00c2\u00ae\u00e2\u201e\u02d8",
+"expected": {
+"original": "\u00c2\u00a9\u00c2\u00ae\u00e2\u201e\u02d8",
+"fixed": "\u00a9\u00ae\u2122",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c2\u00a9\u00c2\u00ae\u00e2\u201e\u02d8 2",
+"expected": {
+"original": "Salon \u00c2\u00a9\u00c2\u00ae\u00e2\u201e\u02d8 2",
+"fixed": "Salon \u00a9\u00ae\u2122 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u2018single\u2019 \u201cdouble\u201d",
+"expected": null
+},
+{
+"input": "\u00e2\u0080\u0098single\u00e2\u0080\u0099 \u00e2\u0080\u009cdouble\u00e2\u0080\u009d",
+"expected": {
+"original": "\u00e2\u0080\u0098single\u00e2\u0080\u0099 \u00e2\u0080\u009cdouble\u00e2\u0080\u009d",
+"fixed": "\u2018single\u2019 \u201cdouble\u201d",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00e2\u0080\u0098single\u00e2\u0080\u0099 \u00e2\u0080\u009cdouble\u00e2\u0080\u009d 2",
+"expected": {
+"original": "Salon \u00e2\u0080\u0098single\u00e2\u0080\u0099 \u00e2\u0080\u009cdouble\u00e2\u0080\u009d 2",
+"fixed": "Salon \u2018single\u2019 \u201cdouble\u201d 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00a2\u00c2\u0080\u00c2\u0098single\u00c3\u00a2\u00c2\u0080\u00c2\u0099 \u00c3\u00a2\u00c2\u0080\u00c2\u009cdouble\u00c3\u00a2\u00c2\u0080\u00c2\u009d",
+"expected": {
+"original": "\u00c3\u00a2\u00c2\u0080\u00c2\u0098single\u00c3\u00a2\u00c2\u0080\u00c2\u0099 \u00c3\u00a2\u00c2\u0080\u00c2\u009cdouble\u00c3\u00a2\u00c2\u0080\u00c2\u009d",
+"fixed": "\u2018single\u2019 \u201cdouble\u201d",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Pok\u00f3j dzieci\u0119cy",
+"expected": null
+},
+{
+"input": "Pok\u00c3\u00b3j dzieci\u00c4\u0099cy",
+"expected": {
+"original": "Pok\u00c3\u00b3j dzieci\u00c4\u0099cy",
+"fixed": "Pok\u00f3j dzieci\u0119cy",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Pok\u00c3\u00b3j dzieci\u00c4\u0099cy 2",
+"expected": {
+"original": "Salon Pok\u00c3\u00b3j dzieci\u00c4\u0099cy 2",
+"fixed": "Salon Pok\u00f3j dzieci\u0119cy 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Pok\u00c3\u0083\u00c2\u00b3j dzieci\u00c3\u0084\u00c2\u0099cy",
+"expected": {
+"original": "Pok\u00c3\u0083\u00c2\u00b3j dzieci\u00c3\u0084\u00c2\u0099cy",
+"fixed": "Pok\u00f3j dzieci\u0119cy",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Pok\u00c3\u00b3j dzieci\u00c4\u2122cy",
+"expected": {
+"original": "Pok\u00c3\u00b3j dzieci\u00c4\u2122cy",
+"fixed": "Pok\u00f3j dzieci\u0119cy",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Pok\u00c3\u00b3j dzieci\u00c4\u2122cy 2",
+"expected": {
+"original": "Salon Pok\u00c3\u00b3j dzieci\u00c4\u2122cy 2",
+"fixed": "Salon Pok\u00f3j dzieci\u0119cy 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Pok\u00c3\u0192\u00c2\u00b3j dzieci\u00c3\u201e\u00e2\u201e\u00a2cy",
+"expected": {
+"original": "Pok\u00c3\u0192\u00c2\u00b3j dzieci\u00c3\u201e\u00e2\u201e\u00a2cy",
+"fixed": "Pok\u00f3j dzieci\u0119cy",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Pok\u0102\u0142j dzieci\u00c4\u2122cy",
+"expected": {
+"original": "Pok\u0102\u0142j dzieci\u00c4\u2122cy",
+"fixed": "Pok\u00f3j dzieci\u0119cy",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon Pok\u0102\u0142j dzieci\u00c4\u2122cy 2",
+"expected": {
+"original": "Salon Pok\u0102\u0142j dzieci\u00c4\u2122cy 2",
+"fixed": "Salon Pok\u00f3j dzieci\u0119cy 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Pok\u00c4\u201a\u0139\u201aj dzieci\u0102\u201e\u00e2\u201e\u02d8cy",
+"expected": {
+"original": "Pok\u00c4\u201a\u0139\u201aj dzieci\u0102\u201e\u00e2\u201e\u02d8cy",
+"fixed": "Pok\u00f3j dzieci\u0119cy",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u015aciemniacz \u25b2\u25bc",
+"expected": null
+},
+{
+"input": "\u00c5\u009aciemniacz \u00e2\u0096\u00b2\u00e2\u0096\u00bc",
+"expected": {
+"original": "\u00c5\u009aciemniacz \u00e2\u0096\u00b2\u00e2\u0096\u00bc",
+"fixed": "\u015aciemniacz \u25b2\u25bc",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c5\u009aciemniacz \u00e2\u0096\u00b2\u00e2\u0096\u00bc 2",
+"expected": {
+"original": "Salon \u00c5\u009aciemniacz \u00e2\u0096\u00b2\u00e2\u0096\u00bc 2",
+"fixed": "Salon \u015aciemniacz \u25b2\u25bc 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0085\u00c2\u009aciemniacz \u00c3\u00a2\u00c2\u0096\u00c2\u00b2\u00c3\u00a2\u00c2\u0096\u00c2\u00bc",
+"expected": {
+"original": "\u00c3\u0085\u00c2\u009aciemniacz \u00c3\u00a2\u00c2\u0096\u00c2\u00b2\u00c3\u00a2\u00c2\u0096\u00c2\u00bc",
+"fixed": "\u015aciemniacz \u25b2\u25bc",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c5\u0161ciemniacz \u00e2\u2013\u00b2\u00e2\u2013\u00bc",
+"expected": {
+"original": "\u00c5\u0161ciemniacz \u00e2\u2013\u00b2\u00e2\u2013\u00bc",
+"fixed": "\u015aciemniacz \u25b2\u25bc",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c5\u0161ciemniacz \u00e2\u2013\u00b2\u00e2\u2013\u00bc 2",
+"expected": {
+"original": "Salon \u00c5\u0161ciemniacz \u00e2\u2013\u00b2\u00e2\u2013\u00bc 2",
+"fixed": "Salon \u015aciemniacz \u25b2\u25bc 2",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u2026\u00c5\u00a1ciemniacz \u00c3\u00a2\u00e2\u20ac\u201c\u00c2\u00b2\u00c3\u00a2\u00e2\u20ac\u201c\u00c2\u00bc",
+"expected": {
+"original": "\u00c3\u2026\u00c5\u00a1ciemniacz \u00c3\u00a2\u00e2\u20ac\u201c\u00c2\u00b2\u00c3\u00a2\u00e2\u20ac\u201c\u00c2\u00bc",
+"fixed": "\u015aciemniacz \u25b2\u25bc",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0139\u0161ciemniacz \u00e2\u2013\u02db\u00e2\u2013\u013d",
+"expected": {
+"original": "\u0139\u0161ciemniacz \u00e2\u2013\u02db\u00e2\u2013\u013d",
+"fixed": "\u015aciemniacz \u25b2\u25bc",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u0139\u0161ciemniacz \u00e2\u2013\u02db\u00e2\u2013\u013d 2",
+"expected": {
+"original": "Salon \u0139\u0161ciemniacz \u00e2\u2013\u02db\u00e2\u2013\u013d 2",
+"fixed": "Salon \u015aciemniacz \u25b2\u25bc 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u0105\u0139\u02c7ciemniacz \u0102\u02d8\u00e2\u20ac\u201c\u00cb\u203a\u0102\u02d8\u00e2\u20ac\u201c\u00c4\u02dd",
+"expected": {
+"original": "\u00c4\u0105\u0139\u02c7ciemniacz \u0102\u02d8\u00e2\u20ac\u201c\u00cb\u203a\u0102\u02d8\u00e2\u20ac\u201c\u00c4\u02dd",
+"fixed": "\u015aciemniacz \u25b2\u25bc",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00b1\u00bd\u00be",
+"expected": null
+},
+{
+"input": "\u00c2\u00b1\u00c2\u00bd\u00c2\u00be",
+"expected": {
+"original": "\u00c2\u00b1\u00c2\u00bd\u00c2\u00be",
+"fixed": "\u00b1\u00bd\u00be",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c2\u00b1\u00c2\u00bd\u00c2\u00be 2",
+"expected": {
+"original": "Salon \u00c2\u00b1\u00c2\u00bd\u00c2\u00be 2",
+"fixed": "Salon \u00b1\u00bd\u00be 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0082\u00c2\u00b1\u00c3\u0082\u00c2\u00bd\u00c3\u0082\u00c2\u00be",
+"expected": {
+"original": "\u00c3\u0082\u00c2\u00b1\u00c3\u0082\u00c2\u00bd\u00c3\u0082\u00c2\u00be",
+"fixed": "\u00b1\u00bd\u00be",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u201a\u00c2\u00b1\u00c3\u201a\u00c2\u00bd\u00c3\u201a\u00c2\u00be",
+"expected": {
+"original": "\u00c3\u201a\u00c2\u00b1\u00c3\u201a\u00c2\u00bd\u00c3\u201a\u00c2\u00be",
+"fixed": "\u00b1\u00bd\u00be",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c2\u00b1\u00c2\u02dd\u00c2\u013e",
+"expected": {
+"original": "\u00c2\u00b1\u00c2\u02dd\u00c2\u013e",
+"fixed": "\u00b1\u00bd\u00be",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c2\u00b1\u00c2\u02dd\u00c2\u013e 2",
+"expected": {
+"original": "Salon \u00c2\u00b1\u00c2\u02dd\u00c2\u013e 2",
+"fixed": "Salon \u00b1\u00bd\u00be 2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0102\u201a\u00c2\u00b1\u0102\u201a\u00cb\u0165\u0102\u201a\u00c4\u013e",
+"expected": {
+"original": "\u0102\u201a\u00c2\u00b1\u0102\u201a\u00cb\u0165\u0102\u201a\u00c4\u013e",
+"fixed": "\u00b1\u00c2\u00cb\u0165\u00be",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u017dlu\u0165ou\u010dk\u00fd k\u016f\u0148",
+"expected": null
+},
+{
+"input": "\u00c5\u00bdlu\u00c5\u00a5ou\u00c4\u008dk\u00c3\u00bd k\u00c5\u00af\u00c5\u0088",
+"expected": {
+"original": "\u00c5\u00bdlu\u00c5\u00a5ou\u00c4\u008dk\u00c3\u00bd k\u00c5\u00af\u00c5\u0088",
+"fixed": "\u017dlu\u0165ou\u010dk\u00fd k\u016f\u0148",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Salon \u00c5\u00bdlu\u00c5\u00a5ou\u00c4\u008dk\u00c3\u00bd k\u00c5\u00af\u00c5\u0088 2",
+"expected": {
+"original": "Salon \u00c5\u00bdlu\u00c5\u00a5ou\u00c4\u008dk\u00c3\u00bd k\u00c5\u00af\u00c5\u0088 2",
+"fixed": "Salon \u017dlu\u0165ou\u010dk\u00fd k\u016f\u0148 2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0085\u00c2\u00bdlu\u00c3\u0085\u00c2\u00a5ou\u00c3\u0084\u00c2\u008dk\u00c3\u0083\u00c2\u00bd k\u00c3\u0085\u00c2\u00af\u00c3\u0085\u00c2\u0088",
+"expected": {
+"original": "\u00c3\u0085\u00c2\u00bdlu\u00c3\u0085\u00c2\u00a5ou\u00c3\u0084\u00c2\u008dk\u00c3\u0083\u00c2\u00bd k\u00c3\u0085\u00c2\u00af\u00c3\u0085\u00c2\u0088",
+"fixed": "\u017dlu\u0165ou\u010dk\u00fd k\u016f\u0148",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "c",
+"expected": null
+},
+{
+"input": " X\ud83e\udce0",
+"expected": null
+},
+{
+"input": "\ud83d\udf43\ud83c\udfd9\u21c9",
+"expected": null
+},
+{
+"input": "\u25e0\ud83d\udf2c",
+"expected": null
+},
+{
+"input": "_",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u00a3\u0153",
+"expected": {
+"original": "\u00f0\u0178\u00a3\u0153",
+"fixed": "\ud83e\udcdc",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u008f\u00b4Y\u00e2\u0094\u0095\u00f0\u009f\u0094\u008dZ\u00e2\u0080\u0090",
+"expected": {
+"original": "\u00f0\u009f\u008f\u00b4Y\u00e2\u0094\u0095\u00f0\u009f\u0094\u008dZ\u00e2\u0080\u0090",
+"fixed": "\ud83c\udff4Y\u2515\ud83d\udd0dZ\u2010",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0095\u009da\u00e2\u0095\u00af\u00f0\u009f\u00a9\u00a5\u00f0\u009f\u00a7\u0094\u00f0\u009f\u0094\u00a5",
+"expected": {
+"original": "\u00e2\u0095\u009da\u00e2\u0095\u00af\u00f0\u009f\u00a9\u00a5\u00f0\u009f\u00a7\u0094\u00f0\u009f\u0094\u00a5",
+"fixed": "\u255da\u256f\ud83e\ude65\ud83e\uddd4\ud83d\udd25",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u0161\u00a6",
+"expected": {
+"original": "\u00f0\u0178\u0161\u00a6",
+"fixed": "\ud83d\udea6",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u26f8\u26e0",
+"expected": null
+},
+{
+"input": "Y",
+"expected": null
+},
+{
+"input": "\u00e2\u017e\u0105\u00e2\u203a\u00b8_",
+"expected": {
+"original": "\u00e2\u017e\u0105\u00e2\u203a\u00b8_",
+"fixed": "\u27b9\u26f8_",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\udc3b",
+"expected": null
+},
+{
+"input": "Y\u0111\u017a\u00a7\u20ac",
+"expected": {
+"original": "Y\u0111\u017a\u00a7\u20ac",
+"fixed": "Y\ud83e\uddc0",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Z\u00f0\u009f\u009c\u00b6\u00f0\u009f\u009c\u00bd_",
+"expected": {
+"original": "Z\u00f0\u009f\u009c\u00b6\u00f0\u009f\u009c\u00bd_",
+"fixed": "Z\ud83d\udf36\ud83d\udf3d_",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "X_a.",
+"expected": null
+},
+{
+"input": "\u00e2\u008d\u0089 \u00f0\u009f\u00a3\u00b7Z-\u00e2\u008e\u00bc",
+"expected": {
+"original": "\u00e2\u008d\u0089 \u00f0\u009f\u00a3\u00b7Z-\u00e2\u008e\u00bc",
+"fixed": "\u2349 \ud83e\udcf7Z-\u23bc",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "_b",
+"expected": null
+},
+{
+"input": "_\ud83d\udf55\ud83e\ude3e\ud83d\uddeaY",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u201d\u00aeb\u00f0\u0178\u00a1\u2022\u00f0\u0178\u00a1\u201c",
+"expected": {
+"original": "\u00f0\u0178\u201d\u00aeb\u00f0\u0178\u00a1\u2022\u00f0\u0178\u00a1\u201c",
+"fixed": "\ud83d\udd2eb\ud83e\udc55\ud83e\udc53",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-\u00f0\u0178\u00a0\u02dc",
+"expected": {
+"original": "-\u00f0\u0178\u00a0\u02dc",
+"fixed": "-\ud83e\udc18",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a9\u00b0",
+"expected": {
+"original": "\u00f0\u009f\u00a9\u00b0",
+"fixed": "\ud83e\ude70",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "c\u2191-\u2349c",
+"expected": null
+},
+{
+"input": "\ud83d\udd27\ud83e\ude73\ud83c\udfec\ud83e\udc83\ud83c\udfa5Y",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u015e\u0141\u0111\u017a\u00a6\u201eX\u00e2\u0161\u00a7_",
+"expected": {
+"original": "\u0111\u017a\u015e\u0141\u0111\u017a\u00a6\u201eX\u00e2\u0161\u00a7_",
+"fixed": "\ud83e\udea3\ud83e\udd84X\u26a7_",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Y\u0111\u017a\u0104\u017e\u0111\u017a\u00a0\u00b6\u0111\u017a\u015a\u00bb\u0111\u017a\u0141\u02d8",
+"expected": {
+"original": "Y\u0111\u017a\u0104\u017e\u0111\u017a\u00a0\u00b6\u0111\u017a\u015a\u00bb\u0111\u017a\u0141\u02d8",
+"fixed": "Y\ud83e\udd5e\ud83e\udc36\ud83c\udf3b\ud83e\udce2",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2019\u2014\u00e2\u0152\u00b9-\u00e2\u0153\u2013",
+"expected": {
+"original": "\u00f0\u0178\u2019\u2014\u00e2\u0152\u00b9-\u00e2\u0153\u2013",
+"fixed": "\ud83d\udc97\u2339-\u2716",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u25a0\u015d\u262f.",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u008f\u00a8",
+"expected": {
+"original": "\u00f0\u009f\u008f\u00a8",
+"fixed": "\ud83c\udfe8",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "b\u277b",
+"expected": null
+},
+{
+"input": "\u00e2\u201d\u2022\u0111\u017a\u02d8\u017a \u00e2\u0165\u017b-",
+"expected": {
+"original": "\u00e2\u201d\u2022\u0111\u017a\u02d8\u017a \u00e2\u0165\u017b-",
+"fixed": "\u2515\ud83e\udc9f \u276f-",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u203a\u00b7.",
+"expected": {
+"original": "\u0111\u017a\u203a\u00b7.",
+"fixed": "\ud83d\udef7.",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00ef\u00b8\u2026",
+"expected": {
+"original": "\u00ef\u00b8\u2026",
+"fixed": "\ufe05",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": " \u201dac",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u0094\u00af",
+"expected": {
+"original": "\u00f0\u009f\u0094\u00af",
+"fixed": "\ud83d\udd2f",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u02dc\u00bc\u00f0\u0178\u2122\u00b3\u00f0\u0178\u017e\u00ba\u00f0\u0178\u2019\u2013\u00f0\u0178\u2018\u00b4",
+"expected": {
+"original": "\u00f0\u0178\u02dc\u00bc\u00f0\u0178\u2122\u00b3\u00f0\u0178\u017e\u00ba\u00f0\u0178\u2019\u2013\u00f0\u0178\u2018\u00b4",
+"fixed": "\ud83d\ude3c\ud83d\ude73\ud83d\udfba\ud83d\udc96\ud83d\udc74",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "b\u00e2\u2013\u2022\u00e2\u201d\u2018",
+"expected": {
+"original": "b\u00e2\u2013\u2022\u00e2\u201d\u2018",
+"fixed": "b\u2595\u2511",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009a\u00a9\u00e2\u0098\u0082\u00f0\u009f\u008e\u0097",
+"expected": {
+"original": "\u00f0\u009f\u009a\u00a9\u00e2\u0098\u0082\u00f0\u009f\u008e\u0097",
+"fixed": "\ud83d\udea9\u2602\ud83c\udf97",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "aaZ\u00f0\u009f\u00a0\u0086\u00f0\u009f\u00a7\u00bc",
+"expected": {
+"original": "aaZ\u00f0\u009f\u00a0\u0086\u00f0\u009f\u00a7\u00bc",
+"fixed": "aaZ\ud83e\udc06\ud83e\uddfc",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "c-\u0111\u017a\u00a4\u00acaXY",
+"expected": {
+"original": "c-\u0111\u017a\u00a4\u00acaXY",
+"fixed": "c-\ud83e\udd2caXY",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u008d\u009ea\u00e2\u0094\u00a7c\u00c4\u009cZ",
+"expected": {
+"original": "\u00f0\u009f\u008d\u009ea\u00e2\u0094\u00a7c\u00c4\u009cZ",
+"fixed": "\ud83c\udf5ea\u2527c\u011cZ",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "X\u0111\u017a\u015b\u0105\u00e2\u017d\u0105XZb",
+"expected": {
+"original": "X\u0111\u017a\u015b\u0105\u00e2\u017d\u0105XZb",
+"fixed": "X\ud83d\udf39\u23b9XZb",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u25f6\u21af",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u009d\u00a8\u00e2\u0095\u00ae",
+"expected": {
+"original": "\u00f0\u009f\u009d\u00a8\u00e2\u0095\u00ae",
+"fixed": "\ud83d\udf68\u256e",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": " \u2649Z\u26eb\u25af\ud83d\ude7b",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u017e\u0164\u00e2\u201d\u00a4",
+"expected": {
+"original": "\u0111\u017a\u017e\u0164\u00e2\u201d\u00a4",
+"fixed": "\ud83d\udf8d\u2524",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Z\ud83e\udc64\ud83d\udcfb\ud83d\uddc8\ud83c\udfb0",
+"expected": null
+},
+{
+"input": "b\u00e2\u017d\u2020",
+"expected": {
+"original": "b\u00e2\u017d\u2020",
+"fixed": "b\u2386",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0099\u00ba\u00f0\u009f\u00a1\u00bc\u00e2\u0098\u00a2 ",
+"expected": {
+"original": "\u00e2\u0099\u00ba\u00f0\u009f\u00a1\u00bc\u00e2\u0098\u00a2 ",
+"fixed": "\u267a\ud83e\udc7c\u2622 ",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\uddfdb\ud83d\udf60",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u2013\u00a6cX-\u00f0\u0178\u2122\u201cc",
+"expected": {
+"original": "\u00f0\u0178\u2013\u00a6cX-\u00f0\u0178\u2122\u201cc",
+"fixed": "\ud83d\udda6cX-\ud83d\ude53c",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u017e\u017b\u0111\u017a\u015a\u00a8_\u0111\u017a\u017d\u017e",
+"expected": {
+"original": "\u00e2\u017e\u017b\u0111\u017a\u015a\u00a8_\u0111\u017a\u017d\u017e",
+"fixed": "\u27af\ud83c\udf28_\ud83c\udf9e",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-aa",
+"expected": null
+},
+{
+"input": "\ud83d\udcd4\u257b",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u00a4\u201c\u0111\u017a\u00a7\u017c\u0111\u017a\u2019\u2122 ",
+"expected": {
+"original": "\u0111\u017a\u00a4\u201c\u0111\u017a\u00a7\u017c\u0111\u017a\u2019\u2122 ",
+"fixed": "\ud83e\udd13\ud83e\uddff\ud83d\udc99 ",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": ".\u00f0\u009f\u0098\u00a9X ",
+"expected": {
+"original": ".\u00f0\u009f\u0098\u00a9X ",
+"fixed": ".\ud83d\ude29X ",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Y\u00e2\u008e\u00ba\u00e2\u0080\u00a6\u00f0\u009f\u009b\u009cc",
+"expected": {
+"original": "Y\u00e2\u008e\u00ba\u00e2\u0080\u00a6\u00f0\u009f\u009b\u009cc",
+"fixed": "Y\u23ba\u2026\ud83d\udedcc",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0086\u009e\u00f0\u009f\u0092\u008c",
+"expected": {
+"original": "\u00e2\u0086\u009e\u00f0\u009f\u0092\u008c",
+"fixed": "\u219e\ud83d\udc8c",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u00a8\u2020",
+"expected": {
+"original": "\u0111\u017a\u00a8\u2020",
+"fixed": "\ud83e\ude06",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u2013",
+"expected": {
+"original": "\u00c4\u2013",
+"fixed": "\u0116",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0093\u0098cb\u00e2\u0086\u00a7",
+"expected": {
+"original": "\u00f0\u009f\u0093\u0098cb\u00e2\u0086\u00a7",
+"fixed": "\ud83d\udcd8cb\u21a7",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "b\u00e2\u0094\u0080",
+"expected": {
+"original": "b\u00e2\u0094\u0080",
+"fixed": "b\u2500",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2014\u0104\u0111\u017a\u017d\u00ae",
+"expected": {
+"original": "\u00e2\u2014\u0104\u0111\u017a\u017d\u00ae",
+"fixed": "\u25e5\ud83c\udfae",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": " \u00e2\u017d\u00a9",
+"expected": {
+"original": " \u00e2\u017d\u00a9",
+"fixed": " \u23a9",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-\u00c3\u0091",
+"expected": {
+"original": "-\u00c3\u0091",
+"fixed": "-\u00d1",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u008c\u0091c\u00f0\u009f\u009a\u00b9-",
+"expected": {
+"original": "\u00f0\u009f\u008c\u0091c\u00f0\u009f\u009a\u00b9-",
+"fixed": "\ud83c\udf11c\ud83d\udeb9-",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u2396\u00e1\u2365\u00ad",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u009e\u00a6\u00f0\u009f\u00a5\u00bf\u00f0\u009f\u00a9\u0090\u00f0\u009f\u0093\u00a0\u00f0\u009f\u00a0\u00b5_",
+"expected": {
+"original": "\u00f0\u009f\u009e\u00a6\u00f0\u009f\u00a5\u00bf\u00f0\u009f\u00a9\u0090\u00f0\u009f\u0093\u00a0\u00f0\u009f\u00a0\u00b5_",
+"fixed": "\ud83d\udfa6\ud83e\udd7f\ud83e\ude50\ud83d\udce0\ud83e\udc35_",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0139\u23d8",
+"expected": null
+},
+{
+"input": "\u00e2\u203a\u2019\u00f0\u0178\u2122\u00be\u00f0\u0178\u0161\u2022",
+"expected": {
+"original": "\u00e2\u203a\u2019\u00f0\u0178\u2122\u00be\u00f0\u0178\u0161\u2022",
+"fixed": "\u26d2\ud83d\ude7e\ud83d\ude95",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\udd7d\u235cc\ud83e\udc38",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u201c\u2013",
+"expected": {
+"original": "\u00f0\u0178\u201c\u2013",
+"fixed": "\ud83d\udcd6",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "a b\u00e2\u201d\u00beX",
+"expected": {
+"original": "a b\u00e2\u201d\u00beX",
+"fixed": "a b\u253eX",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-\u00f0\u009f\u009d\u00ab",
+"expected": {
+"original": "-\u00f0\u009f\u009d\u00ab",
+"fixed": "-\ud83d\udf6b",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2022\u201e\u00e2\u2013\u00ab",
+"expected": {
+"original": "\u00e2\u2022\u201e\u00e2\u2013\u00ab",
+"fixed": "\u2544\u25ab",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83c\udf3d\ud83e\udeff\u2368\ud83e\udcf6Z\u2355",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u00a9\u00bcc",
+"expected": {
+"original": "\u00f0\u009f\u00a9\u00bcc",
+"fixed": "\ud83e\ude7cc",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-bYa\u0177",
+"expected": null
+},
+{
+"input": "Y\ud83e\uddeb\ud83d\udc00",
+"expected": null
+},
+{
+"input": "\u23bd",
+"expected": null
+},
+{
+"input": "\u00e2\u008e\u009a\u00f0\u009f\u00a0\u00a2",
+"expected": {
+"original": "\u00e2\u008e\u009a\u00f0\u009f\u00a0\u00a2",
+"fixed": "\u239a\ud83e\udc22",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "aX\ud83e\ude1a",
+"expected": null
+},
+{
+"input": "\ud83e\ude88-\ud83e\uddce\u010f",
+"expected": null
+},
+{
+"input": "X.",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u0152\u00a8a\u00f0\u0178\u017e\u00b7\u00f0\u0178\u201c\u203a-Z",
+"expected": {
+"original": "\u00f0\u0178\u0152\u00a8a\u00f0\u0178\u017e\u00b7\u00f0\u0178\u201c\u203a-Z",
+"fixed": "\ud83c\udf28a\ud83d\udfb7\ud83d\udcdb-Z",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u017d\u0104\u0111\u017a\u00a9\u0164Z",
+"expected": {
+"original": "\u0111\u017a\u017d\u0104\u0111\u017a\u00a9\u0164Z",
+"fixed": "\ud83c\udfa5\ud83e\ude4dZ",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Z\u00f0\u009f\u008f\u00a9_-\u00e2\u008c\u0098\u00e2\u009b\u00be",
+"expected": {
+"original": "Z\u00f0\u009f\u008f\u00a9_-\u00e2\u008c\u0098\u00e2\u009b\u00be",
+"fixed": "Z\ud83c\udfe9_-\u2318\u26fe",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\udcdb \ud83d\ude9d\ud83e\udce2\ud83c\udfd4\ud83d\uddeb",
+"expected": null
+},
+{
+"input": "bX\ud83e\ude53c",
+"expected": null
+},
+{
+"input": "\u2605X\u272c\u263cca",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u009a\u008fc\u00e2\u009c\u008e\u00f0\u009f\u0090\u00abcX",
+"expected": {
+"original": "\u00f0\u009f\u009a\u008fc\u00e2\u009c\u008e\u00f0\u009f\u0090\u00abcX",
+"fixed": "\ud83d\ude8fc\u270e\ud83d\udc2bcX",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\ude58\ud83e\udcab.",
+"expected": null
+},
+{
+"input": "\u014f",
+"expected": null
+},
+{
+"input": "\u2630",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u0153\u00b6.\u00e2\u017d\u00a1",
+"expected": {
+"original": "\u00f0\u0178\u0153\u00b6.\u00e2\u017d\u00a1",
+"fixed": "\ud83d\udf36.\u23a1",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a4\u00bd\u00f0\u009f\u009f\u00bea\u00f0\u009f\u00a8\u0089\u00f0\u009f\u009f\u0086\u00e2\u0094\u00b6",
+"expected": {
+"original": "\u00f0\u009f\u00a4\u00bd\u00f0\u009f\u009f\u00bea\u00f0\u009f\u00a8\u0089\u00f0\u009f\u009f\u0086\u00e2\u0094\u00b6",
+"fixed": "\ud83e\udd3d\ud83d\udffea\ud83e\ude09\ud83d\udfc6\u2536",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "aba",
+"expected": null
+},
+{
+"input": "Y\ufe0f\ud83e\udc1a\u23a6Y\u2398",
+"expected": null
+},
+{
+"input": "X",
+"expected": null
+},
+{
+"input": "Z_",
+"expected": null
+},
+{
+"input": "\u00e2\u0098\u0097_\u00e2\u0098\u009c\u00f0\u009f\u008e\u00bf_",
+"expected": {
+"original": "\u00e2\u0098\u0097_\u00e2\u0098\u009c\u00f0\u009f\u008e\u00bf_",
+"fixed": "\u2617_\u261c\ud83c\udfbf_",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-\ud83e\ude89\u23f0c\u25c3Y",
+"expected": null
+},
+{
+"input": "\ud83c\udf5c\ud83e\udd5e",
+"expected": null
+},
+{
+"input": "\ud83c\udf89",
+"expected": null
+},
+{
+"input": " \u00f0\u009f\u0095\u009b\u00f0\u009f\u009d\u00a5",
+"expected": {
+"original": " \u00f0\u009f\u0095\u009b\u00f0\u009f\u009d\u00a5",
+"fixed": " \ud83d\udd5b\ud83d\udf65",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2021\u00ae\u0111\u017a\u0141\u015f\u0111\u017a\u2019\u017c\u00e2\u2122\u203a",
+"expected": {
+"original": "\u00e2\u2021\u00ae\u0111\u017a\u0141\u015f\u0111\u017a\u2019\u017c\u00e2\u2122\u203a",
+"fixed": "\u21ee\ud83e\udcfa\ud83d\udcbf\u265b",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": ".\u00e2\u2014\u0161X",
+"expected": {
+"original": ".\u00e2\u2014\u0161X",
+"fixed": ".\u25daX",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009a\u00a1\u00e2\u009a\u0098-Y\u00f0\u009f\u00a6\u008d",
+"expected": {
+"original": "\u00e2\u009a\u00a1\u00e2\u009a\u0098-Y\u00f0\u009f\u00a6\u008d",
+"fixed": "\u26a1\u2698-Y\ud83e\udd8d",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\udc7cX\ud83d\udcd1\u0120\ud83d\udd43",
+"expected": null
+},
+{
+"input": "a\u00f0\u0178\u00a0\u017e\u00f0\u0178\u2022\u00bb\u00e2\u2013\u017e\u00f0\u0178\u00a4\u00b5",
+"expected": {
+"original": "a\u00f0\u0178\u00a0\u017e\u00f0\u0178\u2022\u00bb\u00e2\u2013\u017e\u00f0\u0178\u00a4\u00b5",
+"fixed": "a\ud83e\udc1e\ud83d\udd7b\u259e\ud83e\udd35",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Z",
+"expected": null
+},
+{
+"input": "\ud83d\udf11\ud83e\udce6\ud83e\udde6Yc\ud83d\udf78",
+"expected": null
+},
+{
+"input": "Y\ud83d\udd33XX",
+"expected": null
+},
+{
+"input": "Z\u00e2\u0161\u017bb\u0111\u017a\u0104\u2026",
+"expected": {
+"original": "Z\u00e2\u0161\u017bb\u0111\u017a\u0104\u2026",
+"fixed": "Z\u26afb\ud83e\udd45",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u00a9\u00bbb_",
+"expected": {
+"original": "\u0111\u017a\u00a9\u00bbb_",
+"fixed": "\ud83e\ude7bb_",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "b\u21cc\u253f\ud83c\udf1a",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u203a\u017a\u0111\u017a\u2014\u2039\u00e2\u203a\u02c7Y\u0111\u017a\u00a6\u02db\u0111\u017a\u015e\u0142",
+"expected": {
+"original": "\u0111\u017a\u203a\u017a\u0111\u017a\u2014\u2039\u00e2\u203a\u02c7Y\u0111\u017a\u00a6\u02db\u0111\u017a\u015e\u0142",
+"fixed": "\ud83d\udedf\ud83d\uddcb\u26e1Y\ud83e\uddb2\ud83e\udeb3",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\ude0b\u265f\ud83e\uddc0\ud83d\udd27",
+"expected": null
+},
+{
+"input": "\ud83d\udfe6\u23cf\ud83c\udf5d-\ud83d\uddab",
+"expected": null
+},
+{
+"input": "\ud83e\ude68\ud83d\udf6d\ud83e\udc45 \ud83e\udd6c",
+"expected": null
+},
+{
+"input": "\u00e2\u0096\u00af",
+"expected": {
+"original": "\u00e2\u0096\u00af",
+"fixed": "\u25af",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0099\u00a7\u00e2\u0098\u009e\u00e2\u0099\u008c\u00f0\u009f\u0098\u0083",
+"expected": {
+"original": "\u00f0\u009f\u0099\u00a7\u00e2\u0098\u009e\u00e2\u0099\u008c\u00f0\u009f\u0098\u0083",
+"fixed": "\ud83d\ude67\u261e\u264c\ud83d\ude03",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\udfe1-a\ud83e\udc5a\u2690",
+"expected": null
+},
+{
+"input": "\ud83d\udc1f",
+"expected": null
+},
+{
+"input": "\u00e2\u0099\u0080\u00e2\u0096\u00bb\u00e2\u0095\u0092Z\u00f0\u009f\u0093\u0098\u00f0\u009f\u008c\u00b1",
+"expected": {
+"original": "\u00e2\u0099\u0080\u00e2\u0096\u00bb\u00e2\u0095\u0092Z\u00f0\u009f\u0093\u0098\u00f0\u009f\u008c\u00b1",
+"fixed": "\u2640\u25bb\u2552Z\ud83d\udcd8\ud83c\udf31",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-\u00e2\u0098\u00b7.-\u00f0\u009f\u009c\u0080",
+"expected": {
+"original": "-\u00e2\u0098\u00b7.-\u00f0\u009f\u009c\u0080",
+"fixed": "-\u2637.-\ud83d\udf00",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\udef8",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u00a1\u2039\u00e2\u2122\u00b2Y\u00e2\u017e\u201aa\u00f0\u0178\u00a5\u2039",
+"expected": {
+"original": "\u00f0\u0178\u00a1\u2039\u00e2\u2122\u00b2Y\u00e2\u017e\u201aa\u00f0\u0178\u00a5\u2039",
+"fixed": "\ud83e\udc4b\u2672Y\u2782a\ud83e\udd4b",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "c\u00c4\u008eZb",
+"expected": {
+"original": "c\u00c4\u008eZb",
+"fixed": "c\u010eZb",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "_\u00e2\u203a\u0161.\u00e2\u201d\u0178\u00f0\u0178\u00ab\u201c",
+"expected": {
+"original": "_\u00e2\u203a\u0161.\u00e2\u201d\u0178\u00f0\u0178\u00ab\u201c",
+"fixed": "_\u26da.\u251f\ud83e\uded3",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u203a\u2013\u00f0\u0178\u2022\u00a1\u00f0\u0178\u02dc\u00bc\u00e2\u2021\u0152a",
+"expected": {
+"original": "\u00e2\u203a\u2013\u00f0\u0178\u2022\u00a1\u00f0\u0178\u02dc\u00bc\u00e2\u2021\u0152a",
+"fixed": "\u26d6\ud83d\udd61\ud83d\ude3c\u21cca",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009c\u0098\u00e2\u0094\u0095\u00f0\u009f\u0098\u00bf",
+"expected": {
+"original": "\u00e2\u009c\u0098\u00e2\u0094\u0095\u00f0\u009f\u0098\u00bf",
+"fixed": "\u2718\u2515\ud83d\ude3f",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": ".\u00ef\u00b8\u0088",
+"expected": {
+"original": ".\u00ef\u00b8\u0088",
+"fixed": ".\ufe08",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\udcc1.\u00c3\ud83d\udfac",
+"expected": null
+},
+{
+"input": "c\u00e2\u0161\u2014\u0111\u017a\u017d\u0164\u0111\u017a\u00a6\u2021\u0111\u017a\u0179\u00ad",
+"expected": {
+"original": "c\u00e2\u0161\u2014\u0111\u017a\u017d\u0164\u0111\u017a\u00a6\u2021\u0111\u017a\u0179\u00ad",
+"fixed": "c\u2697\ud83c\udf8d\ud83e\udd87\ud83c\udfed",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a7\u008b\u00e2\u009a\u00b5\u00f0\u009f\u00a0\u00b7c\u00f0\u009f\u008f\u0091\u00e2\u0094\u009d",
+"expected": {
+"original": "\u00f0\u009f\u00a7\u008b\u00e2\u009a\u00b5\u00f0\u009f\u00a0\u00b7c\u00f0\u009f\u008f\u0091\u00e2\u0094\u009d",
+"fixed": "\ud83e\uddcb\u26b5\ud83e\udc37c\ud83c\udfd1\u251d",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2013\u017d\u00c3\u0152a",
+"expected": {
+"original": "\u00e2\u2013\u017d\u00c3\u0152a",
+"fixed": "\u258e\u00cca",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a3\u0094b\u00f0\u009f\u00a4\u008d",
+"expected": {
+"original": "\u00f0\u009f\u00a3\u0094b\u00f0\u009f\u00a4\u008d",
+"fixed": "\ud83e\udcd4b\ud83e\udd0d",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": ".",
+"expected": null
+},
+{
+"input": "ZZ \u00f0\u009f\u00a8\u00afZ",
+"expected": {
+"original": "ZZ \u00f0\u009f\u00a8\u00afZ",
+"fixed": "ZZ \ud83e\ude2fZ",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0161\u00a4\u00e2\u2122\u0161bY\u0111\u017a\u0141\u00a4",
+"expected": {
+"original": "\u0111\u017a\u0161\u00a4\u00e2\u2122\u0161bY\u0111\u017a\u0141\u00a4",
+"fixed": "\ud83d\udea4\u265abY\ud83e\udce4",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u203a\u20ac\u0111\u017a\u2014\u017b-",
+"expected": {
+"original": "\u00e2\u203a\u20ac\u0111\u017a\u2014\u017b-",
+"fixed": "\u26c0\ud83d\uddef-",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2022\u013d",
+"expected": {
+"original": "\u00e2\u2022\u013d",
+"fixed": "\u257c",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "bX",
+"expected": null
+},
+{
+"input": "\u26e5\ud83e\ude4d",
+"expected": null
+},
+{
+"input": "\u00e2\u203a\u00bb_",
+"expected": {
+"original": "\u00e2\u203a\u00bb_",
+"fixed": "\u26fb_",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Y\ud83e\udef2\ud83d\udf50_ \u010d",
+"expected": null
+},
+{
+"input": "\u276b\ud83d\ude08\ud83d\udc5db",
+"expected": null
+},
+{
+"input": "\ud83c\udf95\ud83e\udda8\u00fb",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u015a\u00a7\u00e2\u2122\u017d\u0111\u017a\u015e\u00b1",
+"expected": {
+"original": "\u0111\u017a\u015a\u00a7\u00e2\u2122\u017d\u0111\u017a\u015e\u00b1",
+"fixed": "\ud83c\udf27\u264e\ud83e\udeb1",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "cZ\u0111\u017a\u203a\u02c7\u00e2\u2022\u02ddc",
+"expected": {
+"original": "cZ\u0111\u017a\u203a\u02c7\u00e2\u2022\u02ddc",
+"fixed": "cZ\ud83d\udee1\u257dc",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c2\u00a6\u0111\u017a\u0141\u02dd.\u0111\u017a\u00a4\u015a_a",
+"expected": {
+"original": "\u00c2\u00a6\u0111\u017a\u0141\u02dd.\u0111\u017a\u00a4\u015a_a",
+"fixed": "\u00a6\ud83e\udcfd.\ud83e\udd0c_a",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u23c1\ud83e\udd00\ud83e\udc04\u2671.Z",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u0164\u00b6\u0111\u017a\u201c\u0160\u00e2\u015a\u013e.\u00e2\u0179\u2021Z",
+"expected": {
+"original": "\u0111\u017a\u0164\u00b6\u0111\u017a\u201c\u0160\u00e2\u015a\u013e.\u00e2\u0179\u2021Z",
+"fixed": "\ud83c\udf76\ud83d\udcca\u233e.\u23c7Z",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u203a\u013dc",
+"expected": {
+"original": "\u0111\u017a\u203a\u013dc",
+"fixed": "\ud83d\udefcc",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0090\u0096_c",
+"expected": {
+"original": "\u00f0\u009f\u0090\u0096_c",
+"fixed": "\ud83d\udc16_c",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": " .",
+"expected": null
+},
+{
+"input": "\u00e2\u0081\u0083\u00f0\u009f\u0097\u00a9\u00e2\u009a\u00a6\u00f0\u009f\u008d\u00a4\u00e2\u0094\u00a3\u00f0\u009f\u009d\u00ba",
+"expected": {
+"original": "\u00e2\u0081\u0083\u00f0\u009f\u0097\u00a9\u00e2\u009a\u00a6\u00f0\u009f\u008d\u00a4\u00e2\u0094\u00a3\u00f0\u009f\u009d\u00ba",
+"fixed": "\u2043\ud83d\udde9\u26a6\ud83c\udf64\u2523\ud83d\udf7a",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\ude9e",
+"expected": null
+},
+{
+"input": "\ud83c\udfc4\ud83d\ude24b-\u2651Z",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u00ab\u00b7a\u00e2\u2020\u0141\u00e2\u201d\u00b1Z\u0111\u017a\u00a6\u0141",
+"expected": {
+"original": "\u0111\u017a\u00ab\u00b7a\u00e2\u2020\u0141\u00e2\u201d\u00b1Z\u0111\u017a\u00a6\u0141",
+"fixed": "\ud83e\udef7a\u21a3\u2531Z\ud83e\udda3",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Y\u253c\u206c\ud83d\udd6a",
+"expected": null
+},
+{
+"input": "_.",
+"expected": null
+},
+{
+"input": "\u25ed\ud83e\udd2f",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u015a\u00acX",
+"expected": {
+"original": "\u0111\u017a\u015a\u00acX",
+"fixed": "\ud83c\udf2cX",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0179\u00ae",
+"expected": {
+"original": "\u0111\u017a\u0179\u00ae",
+"fixed": "\ud83c\udfee",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u261e\ud83e\udc0abbZ",
+"expected": null
+},
+{
+"input": "ba",
+"expected": null
+},
+{
+"input": "\u00e2\u203a\u2039\u00f0\u0178\u017e\u2018",
+"expected": {
+"original": "\u00e2\u203a\u2039\u00f0\u0178\u017e\u2018",
+"fixed": "\u26cb\ud83d\udf91",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u26e1aYY",
+"expected": null
+},
+{
+"input": "\u26b0",
+"expected": null
+},
+{
+"input": "\ud83e\udd50-\u2368a",
+"expected": null
+},
+{
+"input": ".-\ud83d\udcadb\u259a\u263d",
+"expected": null
+},
+{
+"input": "\u2514\ud83d\ude78_\ud83e\udec7\u25c5Y",
+"expected": null
+},
+{
+"input": "\ud83e\udd4f\ud83e\ude27_",
+"expected": null
+},
+{
+"input": "\u259dZ\ud83d\udd75",
+"expected": null
+},
+{
+"input": "\u26ffX.Yc\ud83e\udef1",
+"expected": null
+},
+{
+"input": "-",
+"expected": null
+},
+{
+"input": " \u00f0\u009f\u008f\u00b4\u00f0\u009f\u008d\u00a2\u00f0\u009f\u00a1\u0088\u00f0\u009f\u00ab\u008f",
+"expected": {
+"original": " \u00f0\u009f\u008f\u00b4\u00f0\u009f\u008d\u00a2\u00f0\u009f\u00a1\u0088\u00f0\u009f\u00ab\u008f",
+"fixed": " \ud83c\udff4\ud83c\udf62\ud83e\udc48\ud83e\udecf",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\udeb1\u205f",
+"expected": null
+},
+{
+"input": "a\u00f0\u0178\u2122\u00b2\u00f0\u0178\u201d\u0178\u00c3\u2122",
+"expected": {
+"original": "a\u00f0\u0178\u2122\u00b2\u00f0\u0178\u201d\u0178\u00c3\u2122",
+"fixed": "a\ud83d\ude72\ud83d\udd1f\u00d9",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-cb\u00f0\u009f\u00ab\u0082Z\u00e2\u009b\u00b9",
+"expected": {
+"original": "-cb\u00f0\u009f\u00ab\u0082Z\u00e2\u009b\u00b9",
+"fixed": "-cb\ud83e\udec2Z\u26f9",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0086\u0098",
+"expected": {
+"original": "\u00e2\u0086\u0098",
+"fixed": "\u2198",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2019\u2039",
+"expected": {
+"original": "\u00f0\u0178\u2019\u2039",
+"fixed": "\ud83d\udc8b",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u2543\u234f",
+"expected": null
+},
+{
+"input": "_Z-\u00e2\u0094\u00a7\u00f0\u009f\u0092\u0094",
+"expected": {
+"original": "_Z-\u00e2\u0094\u00a7\u00f0\u009f\u0092\u0094",
+"fixed": "_Z-\u2527\ud83d\udc94",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Z\u00e2\u0098\u00b5",
+"expected": {
+"original": "Z\u00e2\u0098\u00b5",
+"fixed": "Z\u2635",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": ".\ud83e\udec8\u2535\ud83d\udc44",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u0164\u2122\u0111\u017a\u02c7\u015b\u0111\u017a\u02d8\u20ac",
+"expected": {
+"original": "\u0111\u017a\u0164\u2122\u0111\u017a\u02c7\u015b\u0111\u017a\u02d8\u20ac",
+"fixed": "\ud83c\udf59\ud83e\udc5c\ud83e\udc80",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\udc6c\u26c1\u00ab\ud83d\udf3ba\u26a9",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u00a3\u00b2.\u00f0\u009f\u008f\u0099 \u00f0\u009f\u0096\u0096",
+"expected": {
+"original": "\u00f0\u009f\u00a3\u00b2.\u00f0\u009f\u008f\u0099 \u00f0\u009f\u0096\u0096",
+"fixed": "\ud83e\udcf2.\ud83c\udfd9 \ud83d\udd96",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "_\ud83d\uddcca\u2793",
+"expected": null
+},
+{
+"input": "\ud83d\udfa6\ud83e\udea5 \ud83d\udf41 ",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u00a7\u0160\u00f0\u0178\u201d\u00afc\u00f0\u0178\u00a4\u00ba",
+"expected": {
+"original": "\u00f0\u0178\u00a7\u0160\u00f0\u0178\u201d\u00afc\u00f0\u0178\u00a4\u00ba",
+"fixed": "\ud83e\uddca\ud83d\udd2fc\ud83e\udd3a",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Y\ud83d\udf81",
+"expected": null
+},
+{
+"input": "-\ud83d\ude43\ud83d\udd68\ud83d\udf35",
+"expected": null
+},
+{
+"input": "\ud83e\udeac\ud83e\udec7",
+"expected": null
+},
+{
+"input": "\u00c5\u0085\u00f0\u009f\u009d\u008d\u00f0\u009f\u00a8\u0097\u00f0\u009f\u0095\u00aa\u00c5\u009d",
+"expected": {
+"original": "\u00c5\u0085\u00f0\u009f\u009d\u008d\u00f0\u009f\u00a8\u0097\u00f0\u009f\u0095\u00aa\u00c5\u009d",
+"fixed": "\u0145\ud83d\udf4d\ud83e\ude17\ud83d\udd6a\u015d",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "aX\u00e2\u0179\u015a\u00e2\u201d\u00a7Za",
+"expected": {
+"original": "aX\u00e2\u0179\u015a\u00e2\u201d\u00a7Za",
+"fixed": "aX\u23cc\u2527Za",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ufe0e\ud83c\udf0ca\u2330\ud83e\ude50",
+"expected": null
+},
+{
+"input": "c\u2028Z\ud83e\udeac\ud83d\udc41",
+"expected": null
+},
+{
+"input": "b\ud83d\udf46\ud83e\udc44b_",
+"expected": null
+},
+{
+"input": "\ud83d\ude89\u25c9\u23c8\ud83e\ude2b\u26cb",
+"expected": null
+},
+{
+"input": ".\u00e2\u008e\u00ab\u00f0\u009f\u0094\u00a5\u00e2\u0099\u00bb",
+"expected": {
+"original": ".\u00e2\u008e\u00ab\u00f0\u009f\u0094\u00a5\u00e2\u0099\u00bb",
+"fixed": ".\u23ab\ud83d\udd25\u267b",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u201d\u00a6\u00f0\u0178\u00ab\u00ad__\u00c3\u00ab",
+"expected": {
+"original": "\u00e2\u201d\u00a6\u00f0\u0178\u00ab\u00ad__\u00c3\u00ab",
+"fixed": "\u2526\ud83e\udeed__\u00eb",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\udd8c\ud83c\udf36\ud83d\udecb\u23c8",
+"expected": null
+},
+{
+"input": "\u266ac",
+"expected": null
+},
+{
+"input": "\u00e2\u0153\u00a8",
+"expected": {
+"original": "\u00e2\u0153\u00a8",
+"fixed": "\u2728",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u00a9\u02ddXX\u00e2\u0164\u00b1\u0102\u2018b",
+"expected": {
+"original": "\u0111\u017a\u00a9\u02ddXX\u00e2\u0164\u00b1\u0102\u2018b",
+"fixed": "\ud83e\ude7dXX\u2371\u00d1b",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u20ac\u0164.\u0111\u017a\u2018\u00b0Z\u0111\u017a\u0165\u201cb",
+"expected": {
+"original": "\u00e2\u20ac\u0164.\u0111\u017a\u2018\u00b0Z\u0111\u017a\u0165\u201cb",
+"fixed": "\u200d.\ud83d\udc70Z\ud83d\udf53b",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c2\u0105\u0111\u017a\u015a\u2026",
+"expected": {
+"original": "\u00c2\u0105\u0111\u017a\u015a\u2026",
+"fixed": "\u00b9\ud83c\udf05",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "X\ud83d\udd24\ud83e\udd6c\ud83e\udd3f\ud83d\udee2\ud83d\udc51",
+"expected": null
+},
+{
+"input": "\u00e2\u015a\u2014Z",
+"expected": {
+"original": "\u00e2\u015a\u2014Z",
+"fixed": "\u2317Z",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "._",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u0164\u00b4",
+"expected": {
+"original": "\u0111\u017a\u0164\u00b4",
+"fixed": "\ud83c\udf74",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\udd83",
+"expected": null
+},
+{
+"input": "-\u23bba\ud83d\udd05\u0132\u2045",
+"expected": null
+},
+{
+"input": "bca \u00f0\u009f\u00a4\u00b4",
+"expected": {
+"original": "bca \u00f0\u009f\u00a4\u00b4",
+"fixed": "bca \ud83e\udd34",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Z\u21fa\u236c\ud83d\ude1d\ud83d\udfe6",
+"expected": null
+},
+{
+"input": "\u00e2\u017d\u00a4\u0111\u017a\u017a\u00ad\u00e2\u2014\u00b0\u0111\u017a\u015a\u015a\u0111\u017a\u2014\u00ab.",
+"expected": {
+"original": "\u00e2\u017d\u00a4\u0111\u017a\u017a\u00ad\u00e2\u2014\u00b0\u0111\u017a\u015a\u015a\u0111\u017a\u2014\u00ab.",
+"fixed": "\u23a4\ud83d\udfed\u25f0\ud83c\udf0c\ud83d\uddeb.",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "aba\u00f0\u0178\u0161\u00a4",
+"expected": {
+"original": "aba\u00f0\u0178\u0161\u00a4",
+"fixed": "aba\ud83d\udea4",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u010d",
+"expected": null
+},
+{
+"input": "\ud83e\ude51",
+"expected": null
+},
+{
+"input": "\u264e\u2625\u2623a\u2547",
+"expected": null
+},
+{
+"input": ".\u0111\u017a\u0161\u00b7",
+"expected": {
+"original": ".\u0111\u017a\u0161\u00b7",
+"fixed": ".\ud83d\udeb7",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "_\u00e2\u0095\u00ae\u00f0\u009f\u00a3\u008c",
+"expected": {
+"original": "_\u00e2\u0095\u00ae\u00f0\u009f\u00a3\u008c",
+"fixed": "_\u256e\ud83e\udccc",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": " ",
+"expected": null
+},
+{
+"input": "a",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u2122\u201c\u00f0\u0178\u00a2\u00be ",
+"expected": {
+"original": "\u00f0\u0178\u2122\u201c\u00f0\u0178\u00a2\u00be ",
+"fixed": "\ud83d\ude53\ud83e\udcbe ",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2022\u017d\u00f0\u0178\u0178\u00a6\u00e2\u2014\u017d\u00e2\u017e\u201e\u00f0\u0178\u00a6\u00b9c",
+"expected": {
+"original": "\u00f0\u0178\u2022\u017d\u00f0\u0178\u0178\u00a6\u00e2\u2014\u017d\u00e2\u017e\u201e\u00f0\u0178\u00a6\u00b9c",
+"fixed": "\ud83d\udd4e\ud83d\udfe6\u25ce\u2784\ud83e\uddb9c",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0179\u017c\u0111\u017a\u00a6\u2013",
+"expected": {
+"original": "\u0111\u017a\u0179\u017c\u0111\u017a\u00a6\u2013",
+"fixed": "\ud83c\udfff\ud83e\udd96",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "b\u2510_\u0107_",
+"expected": null
+},
+{
+"input": "\u00c5\u2019",
+"expected": {
+"original": "\u00c5\u2019",
+"fixed": "\u0152",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0092\u00aa\u00e2\u0080\u00b9\u00f0\u009f\u00a8\u0091c",
+"expected": {
+"original": "\u00f0\u009f\u0092\u00aa\u00e2\u0080\u00b9\u00f0\u009f\u00a8\u0091c",
+"fixed": "\ud83d\udcaa\u2039\ud83e\ude11c",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "X\u00e2\u017d\u00a4Za",
+"expected": {
+"original": "X\u00e2\u017d\u00a4Za",
+"fixed": "X\u23a4Za",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\udf72\u0147b\ud83d\udc62",
+"expected": null
+},
+{
+"input": ".Y\u26cfbac",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u00a3\u00a9",
+"expected": {
+"original": "\u00f0\u0178\u00a3\u00a9",
+"fixed": "\ud83e\udce9",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0092\u008e\u00f0\u009f\u008d\u00af",
+"expected": {
+"original": "\u00f0\u009f\u0092\u008e\u00f0\u009f\u008d\u00af",
+"fixed": "\ud83d\udc8e\ud83c\udf6f",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": " .\u00e2\u2020\u00a2b",
+"expected": {
+"original": " .\u00e2\u2020\u00a2b",
+"fixed": " .\u21a2b",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2021\u2026\u0111\u017a\u015a\u2039\u0111\u017a\u203a\u2018\u00e2\u0165\u201e",
+"expected": {
+"original": "\u00e2\u2021\u2026\u0111\u017a\u015a\u2039\u0111\u017a\u203a\u2018\u00e2\u0165\u201e",
+"fixed": "\u21c5\ud83c\udf0b\ud83d\uded1\u2744",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "_a\u0111\u017a\u015b\u00a9_",
+"expected": {
+"original": "_a\u0111\u017a\u015b\u00a9_",
+"fixed": "_a\ud83d\udf29_",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Z\u00f0\u009f\u00a6\u0085",
+"expected": {
+"original": "Z\u00f0\u009f\u00a6\u0085",
+"fixed": "Z\ud83e\udd85",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-\u26ae\ud83e\udca0b",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u00aa\u00b4",
+"expected": {
+"original": "\u00f0\u009f\u00aa\u00b4",
+"fixed": "\ud83e\udeb4",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "XY\u0111\u017a\u017d\u203aa",
+"expected": {
+"original": "XY\u0111\u017a\u017d\u203aa",
+"fixed": "XY\ud83c\udf9ba",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": ".\u2525\ud83e\udefc\u23be\ud83c\udf92",
+"expected": null
+},
+{
+"input": "\ud83c\udfd4\ud83d\udd31\ud83d\uded3",
+"expected": null
+},
+{
+"input": "\ud83e\udc92\u202d_\u25eb",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u009d\u00b2\u00f0\u009f\u0090\u00a0X\u00f0\u009f\u009d\u00b0\u00f0\u009f\u00a0\u0093\u00f0\u009f\u008c\u00ab",
+"expected": {
+"original": "\u00f0\u009f\u009d\u00b2\u00f0\u009f\u0090\u00a0X\u00f0\u009f\u009d\u00b0\u00f0\u009f\u00a0\u0093\u00f0\u009f\u008c\u00ab",
+"fixed": "\ud83d\udf72\ud83d\udc20X\ud83d\udf70\ud83e\udc13\ud83c\udf2b",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u201d\u02db\u00c4\u00a7 \u0111\u017a\u017d\u201dYa",
+"expected": {
+"original": "\u0111\u017a\u201d\u02db\u00c4\u00a7 \u0111\u017a\u017d\u201dYa",
+"fixed": "\ud83d\udd32\u0127 \ud83c\udf94Ya",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Y\u0139\u0160\u00e2\u017e\u0160.X\u0111\u017a\u203a\u00b0",
+"expected": {
+"original": "Y\u0139\u0160\u00e2\u017e\u0160.X\u0111\u017a\u203a\u00b0",
+"fixed": "Y\u014a\u278a.X\ud83d\udef0",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\udc72c\u2683.",
+"expected": null
+},
+{
+"input": " \u00e2\u0086\u00b5a",
+"expected": {
+"original": " \u00e2\u0086\u00b5a",
+"fixed": " \u21b5a",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a4\u008f-X",
+"expected": {
+"original": "\u00f0\u009f\u00a4\u008f-X",
+"fixed": "\ud83e\udd0f-X",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "_\u00f0\u0178\u017e\u2014a",
+"expected": {
+"original": "_\u00f0\u0178\u017e\u2014a",
+"fixed": "_\ud83d\udf97a",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Yc\u00f0\u009f\u00a4\u008c",
+"expected": {
+"original": "Yc\u00f0\u009f\u00a4\u008c",
+"fixed": "Yc\ud83e\udd0c",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-\u0111\u017a\u2019\u00b0X\u00e2\u20ac\u203a\u0111\u017a\u015b\u203a",
+"expected": {
+"original": "-\u0111\u017a\u2019\u00b0X\u00e2\u20ac\u203a\u0111\u017a\u015b\u203a",
+"fixed": "-\ud83d\udcb0X\u201b\ud83d\udf1b",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u23bbX\ud83e\ude95a",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u00a0\u015f\u00e2\u201d\u00a7a",
+"expected": {
+"original": "\u0111\u017a\u00a0\u015f\u00e2\u201d\u00a7a",
+"fixed": "\ud83e\udc3a\u2527a",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u203a\u201d\u0111\u017a\u2014\u2021",
+"expected": {
+"original": "\u0111\u017a\u203a\u201d\u0111\u017a\u2014\u2021",
+"fixed": "\ud83d\uded4\ud83d\uddc7",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009e\u0082Z\u00f0\u009f\u008e\u0090",
+"expected": {
+"original": "\u00e2\u009e\u0082Z\u00f0\u009f\u008e\u0090",
+"fixed": "\u2782Z\ud83c\udf90",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "X\u00f0\u009f\u0092\u0096\u00f0\u009f\u00a9\u00a2-.",
+"expected": {
+"original": "X\u00f0\u009f\u0092\u0096\u00f0\u009f\u00a9\u00a2-.",
+"fixed": "X\ud83d\udc96\ud83e\ude62-.",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\ude12\u00c8\ud83d\udf4c",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u017a\u017a\u0111\u017a\u017a\u2039cYa",
+"expected": {
+"original": "\u0111\u017a\u017a\u017a\u0111\u017a\u017a\u2039cYa",
+"fixed": "\ud83d\udfdf\ud83d\udfcbcYa",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\udec1\u21c4\ud83e\udd61\ud83d\udca8b\ud83d\ude4f",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u0092\u0080 XY\u00f0\u009f\u0096\u00a2",
+"expected": {
+"original": "\u00f0\u009f\u0092\u0080 XY\u00f0\u009f\u0096\u00a2",
+"fixed": "\ud83d\udc80 XY\ud83d\udda2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00ab\u008c",
+"expected": {
+"original": "\u00f0\u009f\u00ab\u008c",
+"fixed": "\ud83e\udecc",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2019\u00b3.\u00f0\u0178\u0178\u00a6\u00f0\u0178\u0153\u02c6c",
+"expected": {
+"original": "\u00f0\u0178\u2019\u00b3.\u00f0\u0178\u0178\u00a6\u00f0\u0178\u0153\u02c6c",
+"fixed": "\ud83d\udcb3.\ud83d\udfe6\ud83d\udf08c",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\ude35YY",
+"expected": null
+},
+{
+"input": "\u00c2\u017c\u00e2\u2122\u2014 a-Z",
+"expected": {
+"original": "\u00c2\u017c\u00e2\u2122\u2014 a-Z",
+"fixed": "\u00bf\u2657 a-Z",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009f\u0087\u00f0\u009f\u009d\u00a9\u00f0\u009f\u008e\u00ba\u00f0\u009f\u00a9\u00a0.\u00f0\u009f\u00a5\u009b",
+"expected": {
+"original": "\u00f0\u009f\u009f\u0087\u00f0\u009f\u009d\u00a9\u00f0\u009f\u008e\u00ba\u00f0\u009f\u00a9\u00a0.\u00f0\u009f\u00a5\u009b",
+"fixed": "\ud83d\udfc7\ud83d\udf69\ud83c\udfba\ud83e\ude60.\ud83e\udd5b",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00ef\u00b8\u0080\u00f0\u009f\u00a8\u00bc",
+"expected": {
+"original": "\u00ef\u00b8\u0080\u00f0\u009f\u00a8\u00bc",
+"fixed": "\ufe00\ud83e\ude3c",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "ca\u00e2\u0161\u00bb Y",
+"expected": {
+"original": "ca\u00e2\u0161\u00bb Y",
+"fixed": "ca\u26bb Y",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "c.\u00e2\u0080\u0092\u00f0\u009f\u00aa\u009b\u00e2\u009d\u00b9c",
+"expected": {
+"original": "c.\u00e2\u0080\u0092\u00f0\u009f\u00aa\u009b\u00e2\u009d\u00b9c",
+"fixed": "c.\u2012\ud83e\ude9b\u2779c",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2013\u2039\u00c3\u00b2b.Z",
+"expected": {
+"original": "\u00e2\u2013\u2039\u00c3\u00b2b.Z",
+"fixed": "\u258b\u00f2b.Z",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0097\u00a5-\u00f0\u009f\u009c\u00a7\u00e2\u008e\u009c\u00f0\u009f\u009e\u009c",
+"expected": {
+"original": "\u00e2\u0097\u00a5-\u00f0\u009f\u009c\u00a7\u00e2\u008e\u009c\u00f0\u009f\u009e\u009c",
+"fixed": "\u25e5-\ud83d\udf27\u239c\ud83d\udf9c",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-\ud83c\udf4b\ud83d\uddcf",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u00a6\u013d\u0111\u017a\u2022\u017a\u0111\u017a\u00a0\u203ac\u0111\u017a\u00a8\u0104\u0111\u017a\u017e\u02dd",
+"expected": {
+"original": "\u0111\u017a\u00a6\u013d\u0111\u017a\u2022\u017a\u0111\u017a\u00a0\u203ac\u0111\u017a\u00a8\u0104\u0111\u017a\u017e\u02dd",
+"fixed": "\ud83e\uddbc\ud83d\udd5f\ud83e\udc1bc\ud83e\ude25\ud83d\udfbd",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u26c5\ud83d\udcf0\ud83c\udff1\ud83d\uddd4a",
+"expected": null
+},
+{
+"input": "\u00e2\u0086\u0090\u00e2\u009a\u0082Y.",
+"expected": {
+"original": "\u00e2\u0086\u0090\u00e2\u009a\u0082Y.",
+"fixed": "\u2190\u2682Y.",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0165\u02db\u0111\u017a\u2019\u00b6\u0111\u017a\u00a4\u013d.",
+"expected": {
+"original": "\u0111\u017a\u0165\u02db\u0111\u017a\u2019\u00b6\u0111\u017a\u00a4\u013d.",
+"fixed": "\ud83d\udf72\ud83d\udcb6\ud83e\udd3c.",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u015a\u00b5c\u0111\u017a\u00a7\u00ab.",
+"expected": {
+"original": "\u00e2\u015a\u00b5c\u0111\u017a\u00a7\u00ab.",
+"fixed": "\u2335c\ud83e\uddeb.",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0080\u0098\u00f0\u009f\u009d\u0091\u00c3\u0092\u00f0\u009f\u009d\u009a\u00e2\u0095\u0091c",
+"expected": {
+"original": "\u00e2\u0080\u0098\u00f0\u009f\u009d\u0091\u00c3\u0092\u00f0\u009f\u009d\u009a\u00e2\u0095\u0091c",
+"fixed": "\u2018\ud83d\udf51\u00d2\ud83d\udf5a\u2551c",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "_\u00f0\u009f\u00a1\u00a1bZ\u00f0\u009f\u00a3\u00beY",
+"expected": {
+"original": "_\u00f0\u009f\u00a1\u00a1bZ\u00f0\u009f\u00a3\u00beY",
+"fixed": "_\ud83e\udc61bZ\ud83e\udcfeY",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Z\u00b8\ud83d\udf99\ud83d\udfec\ud83c\udf29",
+"expected": null
+},
+{
+"input": "\u235aXb-",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u017e\u02d8aY",
+"expected": {
+"original": "\u0111\u017a\u017e\u02d8aY",
+"fixed": "\ud83d\udfa2aY",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2022\u02c6\u00f0\u0178\u00a5\u00bb\u00f0\u0178\u2022\u00a6",
+"expected": {
+"original": "\u00f0\u0178\u2022\u02c6\u00f0\u0178\u00a5\u00bb\u00f0\u0178\u2022\u00a6",
+"fixed": "\ud83d\udd48\ud83e\udd7b\ud83d\udd66",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u2358\ud83c\udfbe\ud83e\udd33\ud83d\udef9b\ud83e\udc89",
+"expected": null
+},
+{
+"input": "Ya\u00f0\u0178\u0178\u00b2 Z",
+"expected": {
+"original": "Ya\u00f0\u0178\u0178\u00b2 Z",
+"fixed": "Ya\ud83d\udff2 Z",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a3\u0090\u00e2\u009a\u00a5\u00f0\u009f\u00a5\u00b3_c\u00e2\u0087\u0090",
+"expected": {
+"original": "\u00f0\u009f\u00a3\u0090\u00e2\u009a\u00a5\u00f0\u009f\u00a5\u00b3_c\u00e2\u0087\u0090",
+"fixed": "\ud83e\udcd0\u26a5\ud83e\udd73_c\u21d0",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "a.\u0111 \ud83c\udfac",
+"expected": null
+},
+{
+"input": "YY",
+"expected": null
+},
+{
+"input": "bY\u0108\u23eb\u00c8",
+"expected": null
+},
+{
+"input": "\u21a1\u2684 \ud83e\uddfa",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u00a9\u2022",
+"expected": {
+"original": "\u00f0\u0178\u00a9\u2022",
+"fixed": "\ud83e\ude55",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u201d\u00b7_.",
+"expected": {
+"original": "\u00e2\u201d\u00b7_.",
+"fixed": "\u2537_.",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "_\ud83e\udd78-\ud83d\udd1f\ud83d\udd2f\ud83d\udd75",
+"expected": null
+},
+{
+"input": " \u0111\u017a\u2014\u015a",
+"expected": {
+"original": " \u0111\u017a\u2014\u015a",
+"fixed": " \ud83d\uddcc",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u21e2\ud83d\udc64\ud83c\udf9b.c\u2641",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u2014\u2122",
+"expected": {
+"original": "\u00f0\u0178\u2014\u2122",
+"fixed": "\ud83d\uddd9",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83c\udfb8Yb\ud83e\udd71\u2053",
+"expected": null
+},
+{
+"input": "\ud83d\udc20",
+"expected": null
+},
+{
+"input": "\u263c",
+"expected": null
+},
+{
+"input": "\ud83d\ude1b_\u21c8X\u25a1",
+"expected": null
+},
+{
+"input": "\u00c4\u2020-b.\u00f0\u0178\u0153\u00a8c",
+"expected": {
+"original": "\u00c4\u2020-b.\u00f0\u0178\u0153\u00a8c",
+"fixed": "\u0106-b.\ud83d\udf28c",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Y\u00e2\u2021\u015eY",
+"expected": {
+"original": "Y\u00e2\u2021\u015eY",
+"fixed": "Y\u21eaY",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0096\u0089c\u00f0\u009f\u00a3\u00b1\u00f0\u009f\u009b\u0099",
+"expected": {
+"original": "\u00e2\u0096\u0089c\u00f0\u009f\u00a3\u00b1\u00f0\u009f\u009b\u0099",
+"fixed": "\u2589c\ud83e\udcf1\ud83d\uded9",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "a\u00f0\u009f\u00a2\u00a8Y.Y\u00e2\u009a\u0096",
+"expected": {
+"original": "a\u00f0\u009f\u00a2\u00a8Y.Y\u00e2\u009a\u0096",
+"fixed": "a\ud83e\udca8Y.Y\u2696",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\uddbb\ud83d\udfc6",
+"expected": null
+},
+{
+"input": "\u25cb-Z\ud83d\udefe\ud83d\udcda ",
+"expected": null
+},
+{
+"input": "\u21a1\ud83e\udd8f\u0157\ud83d\udcae",
+"expected": null
+},
+{
+"input": "X\u00c4\u00ae\u00f0\u0178\u00a7\u00ad",
+"expected": {
+"original": "X\u00c4\u00ae\u00f0\u0178\u00a7\u00ad",
+"fixed": "X\u012e\ud83e\udded",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "c.Y\ud83e\ude3f\u00c2\ud83d\udf40",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u0161\u2122Z",
+"expected": {
+"original": "\u00f0\u0178\u0161\u2122Z",
+"fixed": "\ud83d\ude99Z",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0102\u02dd\u0102\u2039_\u0111\u017a\u015b\u2013\u00e2\u0179\u00b0",
+"expected": {
+"original": "\u0102\u02dd\u0102\u2039_\u0111\u017a\u015b\u2013\u00e2\u0179\u00b0",
+"fixed": "\u00fd\u00cb_\ud83d\udf16\u23f0",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u017d\u0153",
+"expected": {
+"original": "\u00e2\u017d\u0153",
+"fixed": "\u239c",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "YXc-\u25d5a",
+"expected": null
+},
+{
+"input": "\u26e5 ",
+"expected": null
+},
+{
+"input": "\u2053\u2191Za",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u00a5\u00be\u00f0\u0178\u2014\u00af",
+"expected": {
+"original": "\u00f0\u0178\u00a5\u00be\u00f0\u0178\u2014\u00af",
+"fixed": "\ud83e\udd7e\ud83d\uddef",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a2\u0092\u00f0\u009f\u009e\u009a",
+"expected": {
+"original": "\u00f0\u009f\u00a2\u0092\u00f0\u009f\u009e\u009a",
+"fixed": "\ud83e\udc92\ud83d\udf9a",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\udcfc",
+"expected": null
+},
+{
+"input": "c\u26f7Z\ud83e\udd02-\u2515",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u00a7\u00b8\u0111\u017a\u2122\u20acb",
+"expected": {
+"original": "\u0111\u017a\u00a7\u00b8\u0111\u017a\u2122\u20acb",
+"fixed": "\ud83e\uddf8\ud83d\ude40b",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": ".\u0111\u017a\u017d\u015f\u00e2\u017e\u017abY\u0111\u017a\u00a0\u2021",
+"expected": {
+"original": ".\u0111\u017a\u017d\u015f\u00e2\u017e\u017abY\u0111\u017a\u00a0\u2021",
+"fixed": ".\ud83c\udfba\u279fbY\ud83e\udc07",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-Y\u21dd\u2793\ud83c\udfbe",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u0141\u0165",
+"expected": {
+"original": "\u0111\u017a\u0141\u0165",
+"fixed": "\ud83e\udcdd",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u274b\u2616\u016e\ud83e\udc7d\u265e",
+"expected": null
+},
+{
+"input": "\u2394\ud83d\udc6aY\u26d5c",
+"expected": null
+},
+{
+"input": "\ud83d\udc43bc",
+"expected": null
+},
+{
+"input": "\ud83e\udd3e\u23cd",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u00a6\u00ac-",
+"expected": {
+"original": "\u00f0\u009f\u00a6\u00ac-",
+"fixed": "\ud83e\uddac-",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "a\ufe0aY.\ud83c\udfff\u00a6",
+"expected": null
+},
+{
+"input": "a\ud83d\udee1b_\ud83d\udf05\ud83c\udf00",
+"expected": null
+},
+{
+"input": "\u00f0\u0178\u2014\u00ba-\u00e2\u2021\u20aca",
+"expected": {
+"original": "\u00f0\u0178\u2014\u00ba-\u00e2\u2021\u20aca",
+"fixed": "\ud83d\uddfa-\u21c0a",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\udd7fZ\ud83d\udf4f\u25b1\ud83d\ude57X",
+"expected": null
+},
+{
+"input": "b\ud83e\uded8\ud83d\udefd",
+"expected": null
+},
+{
+"input": "ca\u00f0\u009f\u0096\u00baXc",
+"expected": {
+"original": "ca\u00f0\u009f\u0096\u00baXc",
+"fixed": "ca\ud83d\uddbaXc",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "Y\u00e2\u0095\u00babY\u00f0\u009f\u0097\u00ad\u00f0\u009f\u0092\u00b4",
+"expected": {
+"original": "Y\u00e2\u0095\u00babY\u00f0\u009f\u0097\u00ad\u00f0\u009f\u0092\u00b4",
+"fixed": "Y\u257abY\ud83d\udded\ud83d\udcb4",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": " \u00f0\u009f\u0098\u009cZ",
+"expected": {
+"original": " \u00f0\u009f\u0098\u009cZ",
+"fixed": " \ud83d\ude1cZ",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\ude76\u2318",
+"expected": null
+},
+{
+"input": "\ud83e\udcc0b\ud83c\udfc3\ud83d\udf34",
+"expected": null
+},
+{
+"input": "\ud83d\udfa2\ud83c\udf31\u2740\ud83d\udfec\ud83e\udc2a",
+"expected": null
+},
+{
+"input": "\u27a2\ud83e\udc96\ud83e\ude75\ud83d\udee2",
+"expected": null
+},
+{
+"input": "_\u00e2\u008d\u008d_",
+"expected": {
+"original": "_\u00e2\u008d\u008d_",
+"fixed": "_\u234d_",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": ".YX",
+"expected": null
+},
+{
+"input": "\u00e2\u008c\u0082",
+"expected": {
+"original": "\u00e2\u008c\u0082",
+"fixed": "\u2302",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83e\udc25\u2679 ",
+"expected": null
+},
+{
+"input": "\u2646\ud83e\udcadZX\ud83d\udcfdb",
+"expected": null
+},
+{
+"input": "\u00e2\u017d\u00ae\u00e2\u0161\u2026",
+"expected": {
+"original": "\u00e2\u017d\u00ae\u00e2\u0161\u2026",
+"fixed": "\u23ae\u2685",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u21ae\u236b",
+"expected": null
+},
+{
+"input": "a\u26af._",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u0092\u00bdX\u00e2\u009a\u009a\u00f0\u009f\u008d\u0088",
+"expected": {
+"original": "\u00f0\u009f\u0092\u00bdX\u00e2\u009a\u009a\u00f0\u009f\u008d\u0088",
+"fixed": "\ud83d\udcbdX\u269a\ud83c\udf48",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "c-Z\u00f0\u009f\u0093\u0087\u00f0\u009f\u00a8\u00a6",
+"expected": {
+"original": "c-Z\u00f0\u009f\u0093\u0087\u00f0\u009f\u00a8\u00a6",
+"fixed": "c-Z\ud83d\udcc7\ud83e\ude26",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u203a\u0105\u0111\u017a\u017d\u013d\u0111\u017a\u00a4\u0160\u00e2\u015b\u20ac",
+"expected": {
+"original": "\u0111\u017a\u203a\u0105\u0111\u017a\u017d\u013d\u0111\u017a\u00a4\u0160\u00e2\u015b\u20ac",
+"fixed": "\ud83d\udef9\ud83c\udfbc\ud83e\udd0a\u2700",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u259c\ud83d\udee3\ud83e\udc55\ud83c\udfd7",
+"expected": null
+},
+{
+"input": "\ud83d\udc13 X",
+"expected": null
+},
+{
+"input": "\u00e2\u0094\u0094\u00e2\u009c\u0095\u00e2\u0099\u0093Xb\u00f0\u009f\u0095\u00aa",
+"expected": {
+"original": "\u00e2\u0094\u0094\u00e2\u009c\u0095\u00e2\u0099\u0093Xb\u00f0\u009f\u0095\u00aa",
+"fixed": "\u2514\u2715\u2653Xb\ud83d\udd6a",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u0088",
+"expected": {
+"original": "\u00c3\u0088",
+"fixed": "\u00c8",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u2022\u015e\u0111\u017a\u017e\u0179",
+"expected": {
+"original": "\u0111\u017a\u2022\u015e\u0111\u017a\u017e\u0179",
+"fixed": "\ud83d\udd6a\ud83d\udf8f",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\ud83d\ude38\u2739X\u23ef",
+"expected": null
+},
+{
+"input": "\u0139\u02dba",
+"expected": {
+"original": "\u0139\u02dba",
+"fixed": "\u0172a",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "-_YZ",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u0094\u00a9XX",
+"expected": {
+"original": "\u00f0\u009f\u0094\u00a9XX",
+"fixed": "\ud83d\udd29XX",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0179\u00b6\u0111\u017a\u00a9\u00a9\u0111\u017a\u2019\u00b8",
+"expected": {
+"original": "\u00e2\u0179\u00b6\u0111\u017a\u00a9\u00a9\u0111\u017a\u2019\u00b8",
+"fixed": "\u23f6\ud83e\ude69\ud83d\udcb8",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "X\u260d\u26bb\u014c\u00a4",
+"expected": null
+},
+{
+"input": "\u239c\ud83d\udeebY",
+"expected": null
+},
+{
+"input": "\u00f0\u009f\u00a3\u00b7\u00f0\u009f\u008e\u0098",
+"expected": {
+"original": "\u00f0\u009f\u00a3\u00b7\u00f0\u009f\u008e\u0098",
+"fixed": "\ud83e\udcf7\ud83c\udf98",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u25b6\ud83d\udeea\u00f8\u232b\u2044b",
+"expected": null
+},
+{
+"input": "Y\u011eb-\ud83d\ude2b",
+"expected": null
+},
+{
+"input": "\u2555\u2742Z",
+"expected": null
+},
+{
+"input": "\u0111\u017a\u00a6\u00a7",
+"expected": {
+"original": "\u0111\u017a\u00a6\u00a7",
+"fixed": "\ud83e\udda7",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u2765Y\u21c2\u26dc",
+"expected": null
+},
+{
+"input": "\ud83e\udd7d\u017f\ud83e\ude79\ud83e\udcd3",
+"expected": null
+},
+{
+"input": "\u23ceY\ud83d\udd5e\ud83e\udc35",
+"expected": null
+},
+{
+"input": "b\u2604\ud83d\udc68\ud83c\udf21\ud83d\udce4c",
+"expected": null
+},
+{
+"input": "\u00c4\u00b2\u00f0\u009f\u009c\u0084",
+"expected": {
+"original": "\u00c4\u00b2\u00f0\u009f\u009c\u0084",
+"fixed": "\u0132\ud83d\udf04",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u00a6\u203a",
+"expected": {
+"original": "\u0111\u017a\u00a6\u203a",
+"fixed": "\ud83e\udd9b",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u00a0\u00be",
+"expected": {
+"original": "\u00f0\u0178\u00a0\u00be",
+"fixed": "\ud83e\udc3e",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u206c\u25e1X-",
+"expected": null
+},
+{
+"input": "\u00e2\u0094\u00bb",
+"expected": {
+"original": "\u00e2\u0094\u00bb",
+"fixed": "\u253b",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c5\u009d\u00c3",
+"expected": {
+"original": "\u00c5\u009d\u00c3",
+"fixed": "\u015d\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u017e\u00b6",
+"expected": {
+"original": "\u00f0\u0178\u017e\u00b6",
+"fixed": "\ud83d\udfb6",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u015a\u00a6 x",
+"expected": {
+"original": "\u0111\u017a\u015a\u00a6 x",
+"fixed": "\ud83c\udf26 x",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2014\u00a0",
+"expected": {
+"original": "\u00f0\u0178\u2014\u00a0",
+"fixed": "\ud83d\udde0",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u00a9\u00b8\u00e2\u008c\u0088",
+"expected": {
+"original": "\u00f0\u0178\u00a9\u00b8\u00e2\u008c\u0088",
+"fixed": "\ud83e\ude78\u2308",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00ef\u00b8\u008c\u00ef\u00b8\u008e",
+"expected": {
+"original": "\u00ef\u00b8\u008c\u00ef\u00b8\u008e",
+"fixed": "\ufe0c\ufe0e",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u00a0\u02c7\u00c3",
+"expected": {
+"original": "\u0111\u017a\u00a0\u02c7\u00c3",
+"fixed": "\ud83e\udc21\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u203a\u2014\u00f0\u009f\u00a7\u0095",
+"expected": {
+"original": "\u00f0\u0178\u203a\u2014\u00f0\u009f\u00a7\u0095",
+"fixed": "\ud83d\uded7\ud83e\uddd5",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u015b\u00b8",
+"expected": {
+"original": "\u0111\u017a\u015b\u00b8",
+"fixed": "\ud83d\udf38",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u00a1\u00a8\u00f0\u009f\u009b\u00aa",
+"expected": {
+"original": "\u00f0\u0178\u00a1\u00a8\u00f0\u009f\u009b\u00aa",
+"fixed": "\ud83e\udc68\ud83d\udeea",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u201c\u00bf\u0111\u017a\u0104\u201e",
+"expected": {
+"original": "\u00f0\u0178\u201c\u00bf\u0111\u017a\u0104\u201e",
+"fixed": "\ud83d\udcff\ud83e\udd44",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009d\u00b8\u00f0\u009f\u0090\u0087",
+"expected": {
+"original": "\u00e2\u009d\u00b8\u00f0\u009f\u0090\u0087",
+"fixed": "\u2778\ud83d\udc07",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009a\u00b2\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u009a\u00b2\u00c3",
+"fixed": "\ud83d\udeb2\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u008d\u00ae\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u008d\u00ae\u00c3",
+"fixed": "\ud83c\udf6e\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0161\u0153 x",
+"expected": {
+"original": "\u00e2\u0161\u0153 x",
+"fixed": "\u269c x",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u00a0\u00a8 x",
+"expected": {
+"original": "\u00f0\u0178\u00a0\u00a8 x",
+"fixed": "\ud83e\udc28 x",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0087\u00b7\u00c3",
+"expected": {
+"original": "\u00e2\u0087\u00b7\u00c3",
+"fixed": "\u21f7\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u015e\u0104\u00e2\u0096\u009a",
+"expected": {
+"original": "\u0111\u017a\u015e\u0104\u00e2\u0096\u009a",
+"fixed": "\ud83e\udea5\u259a",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0099\u008a\u00c3",
+"expected": {
+"original": "\u00e2\u0099\u008a\u00c3",
+"fixed": "\u264a\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0094\u00a6\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u0094\u00a6\u00c3",
+"fixed": "\ud83d\udd26\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0080\u0081\u00f0\u009f\u009f\u0087",
+"expected": {
+"original": "\u00e2\u0080\u0081\u00f0\u009f\u009f\u0087",
+"fixed": "\u2001\ud83d\udfc7",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u017e\u2026",
+"expected": {
+"original": "\u00e2\u017e\u2026",
+"fixed": "\u2785",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0099\u00a8\u00f0\u009f\u0097\u008d",
+"expected": {
+"original": "\u00f0\u009f\u0099\u00a8\u00f0\u009f\u0097\u008d",
+"fixed": "\ud83d\ude68\ud83d\uddcd",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0086\u00a3",
+"expected": {
+"original": "\u00e2\u0086\u00a3",
+"fixed": "\u21a3",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0161\u00b6\u00f0\u009f\u0097\u00ae",
+"expected": {
+"original": "\u0111\u017a\u0161\u00b6\u00f0\u009f\u0097\u00ae",
+"fixed": "\ud83d\udeb6\ud83d\uddee",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2021\u015a x",
+"expected": {
+"original": "\u00e2\u2021\u015a x",
+"fixed": "\u21cc x",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2021\u00b3\u00c3",
+"expected": {
+"original": "\u00e2\u2021\u00b3\u00c3",
+"fixed": "\u21f3\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a8\u008b\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u00a8\u008b\u00c3",
+"fixed": "\ud83e\ude0b\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009a\u00b2\u00c3",
+"expected": {
+"original": "\u00e2\u009a\u00b2\u00c3",
+"fixed": "\u26b2\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2013\u00a3\u00f0\u0178\u2019\u00ba",
+"expected": {
+"original": "\u00e2\u2013\u00a3\u00f0\u0178\u2019\u00ba",
+"fixed": "\u25a3\ud83d\udcba",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u008f\u009a",
+"expected": {
+"original": "\u00f0\u009f\u008f\u009a",
+"fixed": "\ud83c\udfda",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009d\u00b4 x",
+"expected": {
+"original": "\u00f0\u009f\u009d\u00b4 x",
+"fixed": "\ud83d\udf74 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0153\u00ac\u00c3",
+"expected": {
+"original": "\u00e2\u0153\u00ac\u00c3",
+"fixed": "\u272c\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0104\u00ab",
+"expected": {
+"original": "\u0111\u017a\u0104\u00ab",
+"fixed": "\ud83e\udd6b",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u02dc\u0192",
+"expected": {
+"original": "\u00f0\u0178\u02dc\u0192",
+"fixed": "\ud83d\ude03",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0099\u00b7",
+"expected": {
+"original": "\u00f0\u009f\u0099\u00b7",
+"fixed": "\ud83d\ude77",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009d\u0085",
+"expected": {
+"original": "\u00f0\u009f\u009d\u0085",
+"fixed": "\ud83d\udf45",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2014\u00b9\u0111\u017a\u017a\u017b",
+"expected": {
+"original": "\u00f0\u0178\u2014\u00b9\u0111\u017a\u017a\u017b",
+"fixed": "\ud83d\uddf9\ud83d\udfef",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a9\u00b5",
+"expected": {
+"original": "\u00f0\u009f\u00a9\u00b5",
+"fixed": "\ud83e\ude75",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u203a\u013e\u00c3",
+"expected": {
+"original": "\u0111\u017a\u203a\u013e\u00c3",
+"fixed": "\ud83d\udefe\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009c\u00b0 x",
+"expected": {
+"original": "\u00f0\u009f\u009c\u00b0 x",
+"fixed": "\ud83d\udf30 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00ef\u00b8\u008b",
+"expected": {
+"original": "\u00ef\u00b8\u008b",
+"fixed": "\ufe0b",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0099\u009b\u00c3",
+"expected": {
+"original": "\u00e2\u0099\u009b\u00c3",
+"fixed": "\u265b\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u00a0\u00b1\u0111\u017a\u00a7\u00a6",
+"expected": {
+"original": "\u00f0\u0178\u00a0\u00b1\u0111\u017a\u00a7\u00a6",
+"fixed": "\ud83e\udc31\ud83e\udde6",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0164\u0164\u00c3",
+"expected": {
+"original": "\u0111\u017a\u0164\u0164\u00c3",
+"fixed": "\ud83c\udf4d\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0165\u00b4\u00c3",
+"expected": {
+"original": "\u00e2\u0165\u00b4\u00c3",
+"fixed": "\u2774\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00aa\u00b2",
+"expected": {
+"original": "\u00f0\u009f\u00aa\u00b2",
+"fixed": "\ud83e\udeb2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009e\u009d x",
+"expected": {
+"original": "\u00f0\u009f\u009e\u009d x",
+"fixed": "\ud83d\udf9d x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009b\u0085\u00c3",
+"expected": {
+"original": "\u00e2\u009b\u0085\u00c3",
+"fixed": "\u26c5\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0092\u008c\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u0092\u008c\u00c3",
+"fixed": "\ud83d\udc8c\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0098\u00a6 x",
+"expected": {
+"original": "\u00f0\u009f\u0098\u00a6 x",
+"fixed": "\ud83d\ude26 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c2\u00a8\u0111\u017a\u2019\u00b6",
+"expected": {
+"original": "\u00c2\u00a8\u0111\u017a\u2019\u00b6",
+"fixed": "\u00a8\ud83d\udcb6",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u00a2\u00a9",
+"expected": {
+"original": "\u00f0\u0178\u00a2\u00a9",
+"fixed": "\ud83e\udca9",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u017e\u00bb",
+"expected": {
+"original": "\u00e2\u017e\u00bb",
+"fixed": "\u27bb",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009c\u0095\u00e2\u0097\u00b0",
+"expected": {
+"original": "\u00e2\u009c\u0095\u00e2\u0097\u00b0",
+"fixed": "\u2715\u25f0",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0104\u00ac\u00c3",
+"expected": {
+"original": "\u0111\u017a\u0104\u00ac\u00c3",
+"fixed": "\ud83e\udd6c\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0165\u2021 x",
+"expected": {
+"original": "\u00e2\u0165\u2021 x",
+"fixed": "\u2747 x",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00b1 x",
+"expected": {
+"original": "\u00c3\u00b1 x",
+"fixed": "\u00f1 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u2030 x",
+"expected": {
+"original": "\u00c3\u2030 x",
+"fixed": "\u00c9 x",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009f\u0095 x",
+"expected": {
+"original": "\u00f0\u009f\u009f\u0095 x",
+"fixed": "\ud83d\udfd5 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0092\u00bf\u00f0\u0178\u0161\u00a0",
+"expected": {
+"original": "\u00f0\u009f\u0092\u00bf\u00f0\u0178\u0161\u00a0",
+"fixed": "\ud83d\udcbf\ud83d\udea0",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0087\u0084 x",
+"expected": {
+"original": "\u00e2\u0087\u0084 x",
+"fixed": "\u21c4 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u00a0\u017e x",
+"expected": {
+"original": "\u00f0\u0178\u00a0\u017e x",
+"fixed": "\ud83e\udc1e x",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u201d\u0152\u00c3",
+"expected": {
+"original": "\u00e2\u201d\u0152\u00c3",
+"fixed": "\u250c\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u015b\u2030\u00c3",
+"expected": {
+"original": "\u0111\u017a\u015b\u2030\u00c3",
+"fixed": "\ud83d\udf09\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009d\u0098",
+"expected": {
+"original": "\u00e2\u009d\u0098",
+"fixed": "\u2758",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u02c7\u201d",
+"expected": {
+"original": "\u0111\u017a\u02c7\u201d",
+"fixed": "\ud83e\udc54",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009a\u009b\u0111\u017a\u017a\u00b5",
+"expected": {
+"original": "\u00e2\u009a\u009b\u0111\u017a\u017a\u00b5",
+"fixed": "\u269b\ud83d\udff5",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009d\u00b2\u00c3",
+"expected": {
+"original": "\u00e2\u009d\u00b2\u00c3",
+"fixed": "\u2772\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00aa\u0097 x",
+"expected": {
+"original": "\u00f0\u009f\u00aa\u0097 x",
+"fixed": "\ud83e\ude97 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u008f\u00b0\u00c3",
+"expected": {
+"original": "\u00e2\u008f\u00b0\u00c3",
+"fixed": "\u23f0\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0096\u0098",
+"expected": {
+"original": "\u00e2\u0096\u0098",
+"fixed": "\u2598",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u008f\u009e",
+"expected": {
+"original": "\u00e2\u008f\u009e",
+"fixed": "\u23de",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a6\u008f x",
+"expected": {
+"original": "\u00f0\u009f\u00a6\u008f x",
+"fixed": "\ud83e\udd8f x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0094\u00a5 x",
+"expected": {
+"original": "\u00e2\u0094\u00a5 x",
+"fixed": "\u2525 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u0152\u00af",
+"expected": {
+"original": "\u00f0\u0178\u0152\u00af",
+"fixed": "\ud83c\udf2f",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a6\u0090",
+"expected": {
+"original": "\u00f0\u009f\u00a6\u0090",
+"fixed": "\ud83e\udd90",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0095\u00b5\u0111\u017a\u017d\u201a",
+"expected": {
+"original": "\u00e2\u0095\u00b5\u0111\u017a\u017d\u201a",
+"fixed": "\u2575\ud83c\udf82",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a7\u00b1\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u00a7\u00b1\u00c3",
+"fixed": "\ud83e\uddf1\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u017e\u017e",
+"expected": {
+"original": "\u00e2\u017e\u017e",
+"fixed": "\u279e",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0097\u008c\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u0097\u008c\u00c3",
+"fixed": "\ud83d\uddcc\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0141\u2022\u00c3",
+"expected": {
+"original": "\u0111\u017a\u0141\u2022\u00c3",
+"fixed": "\ud83e\udcd5\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a3\u0084",
+"expected": {
+"original": "\u00f0\u009f\u00a3\u0084",
+"fixed": "\ud83e\udcc4",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0098\u00af",
+"expected": {
+"original": "\u00e2\u0098\u00af",
+"fixed": "\u262f",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u017a\u00ad\u00f0\u009f\u00a9\u0090",
+"expected": {
+"original": "\u0111\u017a\u017a\u00ad\u00f0\u009f\u00a9\u0090",
+"fixed": "\ud83d\udfed\ud83e\ude50",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0094\u0080\u00c3",
+"expected": {
+"original": "\u00e2\u0094\u0080\u00c3",
+"fixed": "\u2500\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009d\u00ad x",
+"expected": {
+"original": "\u00e2\u009d\u00ad x",
+"fixed": "\u276d x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2020\u00be",
+"expected": {
+"original": "\u00e2\u2020\u00be",
+"fixed": "\u21be",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0179\u00a0\u00c3",
+"expected": {
+"original": "\u00e2\u0179\u00a0\u00c3",
+"fixed": "\u23e0\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u201c\u0105 x",
+"expected": {
+"original": "\u0111\u017a\u201c\u0105 x",
+"fixed": "\ud83d\udcf9 x",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u201c\u00b1",
+"expected": {
+"original": "\u0111\u017a\u201c\u00b1",
+"fixed": "\ud83d\udcf1",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c2\u00aa",
+"expected": {
+"original": "\u00c2\u00aa",
+"fixed": "\u00aa",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0086\u0098 x",
+"expected": {
+"original": "\u00e2\u0086\u0098 x",
+"fixed": "\u2198 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2014\u00bc",
+"expected": {
+"original": "\u00f0\u0178\u2014\u00bc",
+"fixed": "\ud83d\uddfc",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u008c\u00ba\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u008c\u00ba\u00c3",
+"fixed": "\ud83c\udf3a\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0093\u0083",
+"expected": {
+"original": "\u00f0\u009f\u0093\u0083",
+"fixed": "\ud83d\udcc3",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u00ad\u0139\u00b7",
+"expected": {
+"original": "\u00c4\u00ad\u0139\u00b7",
+"fixed": "\u012d\u0177",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0102\u00a4 x",
+"expected": {
+"original": "\u0102\u00a4 x",
+"fixed": "\u00e4 x",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0091\u00a3\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u0091\u00a3\u00c3",
+"fixed": "\ud83d\udc63\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a3\u0087 x",
+"expected": {
+"original": "\u00f0\u009f\u00a3\u0087 x",
+"fixed": "\ud83e\udcc7 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0164\u017c\u00c3",
+"expected": {
+"original": "\u0111\u017a\u0164\u017c\u00c3",
+"fixed": "\ud83c\udf7f\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009a\u00b1 x",
+"expected": {
+"original": "\u00f0\u009f\u009a\u00b1 x",
+"fixed": "\ud83d\udeb1 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u2122\u0160\u00f0\u0178\u2018\u2013",
+"expected": {
+"original": "\u0111\u017a\u2122\u0160\u00f0\u0178\u2018\u2013",
+"fixed": "\ud83d\ude4a\ud83d\udc56",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a1\u0099\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u00a1\u0099\u00c3",
+"fixed": "\ud83e\udc59\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u201d\u201e\u00f0\u009f\u009c\u00bb",
+"expected": {
+"original": "\u00f0\u0178\u201d\u201e\u00f0\u009f\u009c\u00bb",
+"fixed": "\ud83d\udd04\ud83d\udf3b",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009e\u00b7 x",
+"expected": {
+"original": "\u00e2\u009e\u00b7 x",
+"fixed": "\u27b7 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u008b x",
+"expected": {
+"original": "\u00c3\u008b x",
+"fixed": "\u00cb x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0090\u00b3\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u0090\u00b3\u00c3",
+"fixed": "\ud83d\udc33\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0179\u00b1",
+"expected": {
+"original": "\u00e2\u0179\u00b1",
+"fixed": "\u23f1",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u2022\u2018\u0111\u017a\u015e\u00a7",
+"expected": {
+"original": "\u0111\u017a\u2022\u2018\u0111\u017a\u015e\u00a7",
+"fixed": "\ud83d\udd51\ud83e\udea7",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u008d\u00af x",
+"expected": {
+"original": "\u00f0\u009f\u008d\u00af x",
+"fixed": "\ud83c\udf6f x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0087\u0092",
+"expected": {
+"original": "\u00e2\u0087\u0092",
+"fixed": "\u21d2",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c3\u00ae\u00e2\u0098\u009d",
+"expected": {
+"original": "\u00c3\u00ae\u00e2\u0098\u009d",
+"fixed": "\u00ee\u261d",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0099\u00b4\u0111\u017a\u2018\u00b5",
+"expected": {
+"original": "\u00f0\u009f\u0099\u00b4\u0111\u017a\u2018\u00b5",
+"fixed": "\ud83d\ude74\ud83d\udc75",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u008f\u00bc\u00c5\u00b6",
+"expected": {
+"original": "\u00e2\u008f\u00bc\u00c5\u00b6",
+"fixed": "\u23fc\u0176",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u017d\u017d\u00e2\u009b\u0084",
+"expected": {
+"original": "\u00e2\u017d\u017d\u00e2\u009b\u0084",
+"fixed": "\u238e\u26c4",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u00a8\u00b7\u00c3",
+"expected": {
+"original": "\u00f0\u0178\u00a8\u00b7\u00c3",
+"fixed": "\ud83e\ude37\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00c5\u2014\u0111\u017a\u00a6\u017d",
+"expected": {
+"original": "\u00c5\u2014\u0111\u017a\u00a6\u017d",
+"fixed": "\u0157\ud83e\udd8e",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0097\u00bb x",
+"expected": {
+"original": "\u00e2\u0097\u00bb x",
+"fixed": "\u25fb x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009e\u00ac",
+"expected": {
+"original": "\u00f0\u009f\u009e\u00ac",
+"fixed": "\ud83d\udfac",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009e\u00b8\u00f0\u009f\u008f\u0099",
+"expected": {
+"original": "\u00e2\u009e\u00b8\u00f0\u009f\u008f\u0099",
+"fixed": "\u27b8\ud83c\udfd9",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u0097\u00f0\u009f\u0090\u0083",
+"expected": {
+"original": "\u00c4\u0097\u00f0\u009f\u0090\u0083",
+"fixed": "\u0117\ud83d\udc03",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0095\u008e",
+"expected": {
+"original": "\u00e2\u0095\u008e",
+"fixed": "\u254e",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u008d\u00bc\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u008d\u00bc\u00c3",
+"fixed": "\ud83c\udf7c\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2013\u00b9 x",
+"expected": {
+"original": "\u00f0\u0178\u2013\u00b9 x",
+"fixed": "\ud83d\uddb9 x",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009e\u009e\u00e2\u2020\u00b6",
+"expected": {
+"original": "\u00f0\u009f\u009e\u009e\u00e2\u2020\u00b6",
+"fixed": "\ud83d\udf9e\u21b6",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00c4\u0165\u00e2\u2020\u00bb",
+"expected": {
+"original": "\u00c4\u0165\u00e2\u2020\u00bb",
+"fixed": "\u011d\u21bb",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0095\u00b4",
+"expected": {
+"original": "\u00e2\u0095\u00b4",
+"fixed": "\u2574",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u009c\u00a7 x",
+"expected": {
+"original": "\u00f0\u009f\u009c\u00a7 x",
+"fixed": "\ud83d\udf27 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u015e\u00a6 x",
+"expected": {
+"original": "\u0111\u017a\u015e\u00a6 x",
+"fixed": "\ud83e\udea6 x",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0096\u008e\u00f0\u009f\u0097\u00a1",
+"expected": {
+"original": "\u00f0\u009f\u0096\u008e\u00f0\u009f\u0097\u00a1",
+"fixed": "\ud83d\udd8e\ud83d\udde1",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2020\u00bd",
+"expected": {
+"original": "\u00e2\u2020\u00bd",
+"fixed": "\u21bd",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a8\u0099\u00c3",
+"expected": {
+"original": "\u00f0\u009f\u00a8\u0099\u00c3",
+"fixed": "\ud83e\ude19\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u20ac\u00b0",
+"expected": {
+"original": "\u00e2\u20ac\u00b0",
+"fixed": "\u2030",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u008c\u0081",
+"expected": {
+"original": "\u00e2\u008c\u0081",
+"fixed": "\u2301",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u0178\u2014\u00a9",
+"expected": {
+"original": "\u00f0\u0178\u2014\u00a9",
+"fixed": "\ud83d\udde9",
+"method": "cp1252-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0092\u0093",
+"expected": {
+"original": "\u00f0\u009f\u0092\u0093",
+"fixed": "\ud83d\udc93",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0094\u0085 x",
+"expected": {
+"original": "\u00f0\u009f\u0094\u0085 x",
+"fixed": "\ud83d\udd05 x",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u00a4\u0084",
+"expected": {
+"original": "\u00f0\u009f\u00a4\u0084",
+"fixed": "\ud83e\udd04",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u017d\u00b1\u00e2\u0152\u017d",
+"expected": {
+"original": "\u0111\u017a\u017d\u00b1\u00e2\u0152\u017d",
+"fixed": "\ud83c\udfb1\u230e",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u201c\u013e",
+"expected": {
+"original": "\u0111\u017a\u201c\u013e",
+"fixed": "\ud83d\udcfe",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009a\u00a0\u00c3",
+"expected": {
+"original": "\u00e2\u009a\u00a0\u00c3",
+"fixed": "\u26a0\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0179\u201d\u00c3",
+"expected": {
+"original": "\u0111\u017a\u0179\u201d\u00c3",
+"fixed": "\ud83c\udfd4\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u2014\u013e",
+"expected": {
+"original": "\u00e2\u2014\u013e",
+"fixed": "\u25fe",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u00a9\u00a4\u0111\u017a\u2014\u02dd",
+"expected": {
+"original": "\u0111\u017a\u00a9\u00a4\u0111\u017a\u2014\u02dd",
+"fixed": "\ud83e\ude64\ud83d\uddfd",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u009e\u00ae\u00e2\u009a\u0092",
+"expected": {
+"original": "\u00e2\u009e\u00ae\u00e2\u009a\u0092",
+"fixed": "\u27ae\u2692",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00f0\u009f\u0095\u008e\u00f0\u009f\u009b\u0080",
+"expected": {
+"original": "\u00f0\u009f\u0095\u008e\u00f0\u009f\u009b\u0080",
+"fixed": "\ud83d\udd4e\ud83d\udec0",
+"method": "latin-1-roundtrip",
+"uncertain": false
+}
+},
+{
+"input": "\u00e2\u0096\u00a7\u00c3",
+"expected": {
+"original": "\u00e2\u0096\u00a7\u00c3",
+"fixed": "\u25a7\u00c3",
+"method": "pattern-replace",
+"uncertain": false
+}
+},
+{
+"input": "\u0111\u017a\u0161\u2018 x",
+"expected": {
+"original": "\u0111\u017a\u0161\u2018 x",
+"fixed": "\ud83d\ude91 x",
+"method": "cp1250-roundtrip",
+"uncertain": false
+}
+}
+]
+}

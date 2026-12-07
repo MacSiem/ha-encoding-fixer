@@ -1,8 +1,8 @@
-/* HA Tools split — ha-encoding-fixer v6.3.1 (2026-12-07) — single-tool standalone repo */
+/* HA Tools split — ha-encoding-fixer v6.4.0 (2026-12-07) — single-tool standalone repo */
 (() => {
   'use strict';
 
-  const VERSION = '6.3.1';
+  const VERSION = '6.4.0';
   const TAG = 'ha-encoding-fixer';
   const API = 'ha_encoding_fixer';
   const _asText = (value) => value == null ? '' : String(value);
@@ -14,6 +14,33 @@
   // Answers that mean no Encoding Fixer integration is running on the server.
   const ABSENT_CODES = new Set(['integration_unavailable', 'unknown_command']);
   const ABSENT_RECHECK_MS = 30000;
+  // The integration can be downloaded from the HACS catalog. Only then does the
+  // card on its own tell administrators about it: a note in the card and one
+  // Home Assistant notification per minor version.
+  const INTEGRATION_AVAILABLE = true;
+  const INTEGRATION_INFO_KEY = 'ha-encoding-fixer-integration-info-closed';
+  const INTEGRATION_NOTICE_KEY = 'ha-encoding-fixer-integration-notified';
+  const INTEGRATION_NOTIFICATION_ID = 'ha_encoding_fixer_integration_available';
+  const MINOR = VERSION.split('.').slice(0, 2).join('.');
+  const moveUrl = (pl) => `https://github.com/MacSiem/ha-encoding-fixer#${pl ? 'przej%C5%9Bcie-na-integracj%C4%99' : 'move-to-the-integration'}`;
+  let integrationNoticePending = null;
+  // The only commands the card sends on its own (without the integration):
+  // Home Assistant reads available to administrators. It never writes.
+  const LOCAL_READS = Object.freeze([
+    'config/entity_registry/list', 'config/device_registry/list', 'config/area_registry/list',
+    'lovelace/resources', 'lovelace/dashboards/list', 'lovelace/config',
+  ]);
+  const LOCAL_MAX_SHOWN = 500;
+  const LOCAL_FIELDS = Object.freeze({
+    'entity/name': 'Entity name', 'entity/original_name': 'Entity name from its integration',
+    'device/name_by_user': 'Device name', 'device/name': 'Device name from its integration',
+    'area/name': 'Area name', 'resource/url': 'Dashboard resource',
+    'dashboard/title': 'Dashboard text', 'dashboard/name': 'Dashboard text', 'dashboard/heading': 'Dashboard text',
+  });
+  const LOCAL_SOURCES = Object.freeze({
+    entities: 'entity names', devices: 'device names', areas: 'area names',
+    resources: 'dashboard resources', dashboards: 'dashboards',
+  });
   const _clock = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0);
   const supportDismissed = () => {
     try { return window.localStorage.getItem(SUPPORT_KEY) === '1'; } catch { return false; }
@@ -49,6 +76,145 @@
     restore_failed: 'The backup could not be restored safely.',
     request_failed: 'The request could not be completed safely.',
   });
+
+  // ---------------------------------------------------------------------------
+  // Mojibake detection: a faithful port of custom_components/ha_encoding_fixer/
+  // scanner.py (detect_mojibake and its helpers). The card on its own uses it
+  // for its read-only check; tests compare both on shared fixtures.
+  // Python codecs cp1252 / cp1250 for bytes 0x80–0xFF; 0 = undefined byte
+  // (Python's strict decoder rejects it). Bytes 0x00–0x7F are ASCII.
+  const CP1252_HIGH = [0x20AC,0,0x201A,0x0192,0x201E,0x2026,0x2020,0x2021,0x02C6,0x2030,0x0160,0x2039,0x0152,0,0x017D,0,0,0x2018,0x2019,0x201C,0x201D,0x2022,0x2013,0x2014,0x02DC,0x2122,0x0161,0x203A,0x0153,0,0x017E,0x0178,0x00A0,0x00A1,0x00A2,0x00A3,0x00A4,0x00A5,0x00A6,0x00A7,0x00A8,0x00A9,0x00AA,0x00AB,0x00AC,0x00AD,0x00AE,0x00AF,0x00B0,0x00B1,0x00B2,0x00B3,0x00B4,0x00B5,0x00B6,0x00B7,0x00B8,0x00B9,0x00BA,0x00BB,0x00BC,0x00BD,0x00BE,0x00BF,0x00C0,0x00C1,0x00C2,0x00C3,0x00C4,0x00C5,0x00C6,0x00C7,0x00C8,0x00C9,0x00CA,0x00CB,0x00CC,0x00CD,0x00CE,0x00CF,0x00D0,0x00D1,0x00D2,0x00D3,0x00D4,0x00D5,0x00D6,0x00D7,0x00D8,0x00D9,0x00DA,0x00DB,0x00DC,0x00DD,0x00DE,0x00DF,0x00E0,0x00E1,0x00E2,0x00E3,0x00E4,0x00E5,0x00E6,0x00E7,0x00E8,0x00E9,0x00EA,0x00EB,0x00EC,0x00ED,0x00EE,0x00EF,0x00F0,0x00F1,0x00F2,0x00F3,0x00F4,0x00F5,0x00F6,0x00F7,0x00F8,0x00F9,0x00FA,0x00FB,0x00FC,0x00FD,0x00FE,0x00FF];
+  const CP1250_HIGH = [0x20AC,0,0x201A,0,0x201E,0x2026,0x2020,0x2021,0,0x2030,0x0160,0x2039,0x015A,0x0164,0x017D,0x0179,0,0x2018,0x2019,0x201C,0x201D,0x2022,0x2013,0x2014,0,0x2122,0x0161,0x203A,0x015B,0x0165,0x017E,0x017A,0x00A0,0x02C7,0x02D8,0x0141,0x00A4,0x0104,0x00A6,0x00A7,0x00A8,0x00A9,0x015E,0x00AB,0x00AC,0x00AD,0x00AE,0x017B,0x00B0,0x00B1,0x02DB,0x0142,0x00B4,0x00B5,0x00B6,0x00B7,0x00B8,0x0105,0x015F,0x00BB,0x013D,0x02DD,0x013E,0x017C,0x0154,0x00C1,0x00C2,0x0102,0x00C4,0x0139,0x0106,0x00C7,0x010C,0x00C9,0x0118,0x00CB,0x011A,0x00CD,0x00CE,0x010E,0x0110,0x0143,0x0147,0x00D3,0x00D4,0x0150,0x00D6,0x00D7,0x0158,0x016E,0x00DA,0x0170,0x00DC,0x00DD,0x0162,0x00DF,0x0155,0x00E1,0x00E2,0x0103,0x00E4,0x013A,0x0107,0x00E7,0x010D,0x00E9,0x0119,0x00EB,0x011B,0x00ED,0x00EE,0x010F,0x0111,0x0144,0x0148,0x00F3,0x00F4,0x0151,0x00F6,0x00F7,0x0159,0x016F,0x00FA,0x0171,0x00FC,0x00FD,0x0163,0x02D9];
+  const Mojibake = (() => {
+    const codec = (high) => {
+      const decode = new Array(256);
+      const encode = new Map();
+      for (let byte = 0; byte < 256; byte += 1) {
+        const cp = byte < 0x80 ? byte : (high ? high[byte - 0x80] : byte);
+        decode[byte] = cp || (byte === 0 ? 0 : -1);
+        if (decode[byte] >= 0) encode.set(decode[byte], byte);
+      }
+      return { decode, encode };
+    };
+    const ENCODINGS = [['latin-1', codec(null)], ['cp1252', codec(CP1252_HIGH)], ['cp1250', codec(CP1250_HIGH)]];
+    const encodeSingle = (value, table) => {
+      const bytes = [];
+      for (const char of value) {
+        const byte = table.encode.get(char.codePointAt(0));
+        if (byte === undefined) return null;
+        bytes.push(byte);
+      }
+      return bytes;
+    };
+    const decodeSingle = (bytes, table) => {
+      let out = '';
+      for (const byte of bytes) {
+        const cp = table.decode[byte];
+        if (cp < 0) return null;
+        out += String.fromCodePoint(cp);
+      }
+      return out;
+    };
+    const encodeUtf8 = (char) => {
+      const cp = char.codePointAt(0);
+      if (cp < 0x80) return [cp];
+      if (cp < 0x800) return [0xC0 | (cp >> 6), 0x80 | (cp & 63)];
+      if (cp < 0x10000) return [0xE0 | (cp >> 12), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63)];
+      return [0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63)];
+    };
+    // Strict UTF-8 as Python decodes it: no overlongs, surrogates or > U+10FFFF.
+    const decodeUtf8 = (bytes) => {
+      let out = '';
+      for (let i = 0; i < bytes.length;) {
+        const b0 = bytes[i];
+        let need = 0; let lo = 0x80; let hi = 0xBF; let cp;
+        if (b0 < 0x80) { out += String.fromCharCode(b0); i += 1; continue; }
+        if (b0 >= 0xC2 && b0 <= 0xDF) { need = 1; cp = b0 & 0x1F; }
+        else if (b0 >= 0xE0 && b0 <= 0xEF) { need = 2; cp = b0 & 0x0F; if (b0 === 0xE0) lo = 0xA0; if (b0 === 0xED) hi = 0x9F; }
+        else if (b0 >= 0xF0 && b0 <= 0xF4) { need = 3; cp = b0 & 0x07; if (b0 === 0xF0) lo = 0x90; if (b0 === 0xF4) hi = 0x8F; }
+        else return null;
+        for (let k = 1; k <= need; k += 1) {
+          const b = bytes[i + k];
+          const min = k === 1 ? lo : 0x80; const max = k === 1 ? hi : 0xBF;
+          if (b === undefined || b < min || b > max) return null;
+          cp = (cp << 6) | (b & 0x3F);
+        }
+        out += String.fromCodePoint(cp);
+        i += need + 1;
+      }
+      return out;
+    };
+    const MARKERS = ['Ã', 'Â', 'Ä', 'Å', 'Ð', 'Ñ', 'â', 'ð', 'Ÿ', 'Ĺ', 'đź', '�'];
+    const SUSPICIOUS = /[ÃÄÅ][\u0080-¿]/;
+    const RANGES = [[0x00A0, 0x0180], [0x2000, 0x2070], [0x2190, 0x2200], [0x2300, 0x2400], [0x2500, 0x27C0], [0xFE00, 0xFE10], [0x1F300, 0x1FB00]];
+    let map = null;
+    const buildMap = () => {
+      const mapping = new Map();
+      for (const [start, end] of RANGES) {
+        for (let cp = start; cp < end; cp += 1) {
+          const char = String.fromCodePoint(cp);
+          const raw = encodeUtf8(char);
+          for (const [, table] of ENCODINGS) {
+            const broken = decodeSingle(raw, table);
+            if (broken === null) continue;
+            if (broken !== char && !mapping.has(broken)) mapping.set(broken, char);
+          }
+        }
+      }
+      // A few common two-pass artifacts are easier to keep explicit.
+      for (const [broken, fixed] of [['â€™', "'"], ['â€˜', "'"], ['â€œ', '"'], ['â€\u009d', '"'], ['â€ť', '"'], ['â€“', '-'], ['â€”', '-'], ['â€¦', '...']]) mapping.set(broken, fixed);
+      const length = (text) => [...text].length;
+      return [...mapping.entries()].sort((a, b) => length(b[0]) - length(a[0]));
+    };
+    const table = () => { if (!map) map = buildMap(); return map; };
+    const count = (value, marker) => value.split(marker).length - 1;
+    const score = (value) => MARKERS.reduce((sum, marker) => sum + count(value, marker), 0);
+    const roundtrip = (value) => {
+      const original = score(value);
+      if (original === 0) return null;
+      for (const [name, codecTable] of ENCODINGS) {
+        const bytes = encodeSingle(value, codecTable);
+        if (!bytes) continue;
+        const decoded = decodeUtf8(bytes);
+        if (decoded === null) continue;
+        if (decoded !== value && score(decoded) < original) return [decoded, `${name}-roundtrip`];
+      }
+      return null;
+    };
+    // Every pattern holds a non-ASCII character, so ASCII text cannot match.
+    const ascii = (value) => !/[^\x00-\x7F]/.test(value);
+    const replaceKnown = (value) => {
+      if (ascii(value)) return value;
+      let fixed = value;
+      for (let pass = 0; pass < 3; pass += 1) {
+        let changed = false;
+        for (const [broken, correct] of table()) {
+          if (fixed.includes(broken)) { fixed = fixed.split(broken).join(correct); changed = true; }
+        }
+        if (!changed) break;
+      }
+      return fixed;
+    };
+    const decodeEscapes = (value) => value
+      .replace(/\\U([0-9A-Fa-f]{8})/g, (match, hex) => { const cp = parseInt(hex, 16); return cp <= 0x10FFFF ? String.fromCodePoint(cp) : match; })
+      .replace(/\\u([0-9A-Fa-f]{4})/g, (match, hex) => { const cp = parseInt(hex, 16); return cp >= 0xD800 && cp <= 0xDFFF ? match : String.fromCharCode(cp); });
+    const detect = (value) => {
+      if (!value || typeof value !== 'string') return null;
+      const round = roundtrip(value);
+      let fixed = round ? round[0] : value;
+      const method = round ? round[1] : 'pattern-replace';
+      fixed = decodeEscapes(replaceKnown(fixed));
+      if (fixed !== value) return { original: value, fixed, method, uncertain: false };
+      if (SUSPICIOUS.test(value)) return { original: value, fixed: value, method: 'suspicious', uncertain: true };
+      return null;
+    };
+    const fix = (value) => {
+      if (!value || typeof value !== 'string') return value;
+      const round = roundtrip(value);
+      return decodeEscapes(replaceKnown(round ? round[0] : value));
+    };
+    return Object.freeze({ detect, fix, table, decodeUtf8 });
+  })();
 
   const PL = Object.freeze({
   "Support development": "Wesprzyj rozwój",
@@ -137,7 +303,44 @@
   "Showing the first {count} of {total} findings. Apply them, then create a new preview for the rest.": "Widoczne są pierwsze wyniki: {count} z {total}. Zastosuj je, a następnie utwórz nowy podgląd dla pozostałych.",
   "Reloaded: {targets}.": "Przeładowano: {targets}.",
   "Previews, repairs and backups run in the Encoding Fixer integration. Add it in Settings → Devices & services to use this card.": "Podgląd, naprawy i kopie zapasowe działają w integracji Encoding Fixer. Dodaj ją w Ustawienia → Urządzenia oraz usługi, aby korzystać z tej karty.",
-  "The reload could not be completed. Retry, or restart Home Assistant after reviewing the result.": "Nie udało się przeładować. Spróbuj ponownie albo uruchom ponownie Home Assistant po sprawdzeniu wyniku."
+  "The reload could not be completed. Retry, or restart Home Assistant after reviewing the result.": "Nie udało się przeładować. Spróbuj ponownie albo uruchom ponownie Home Assistant po sprawdzeniu wyniku.",
+  "On its own this card checks names read-only and shows what would change. Repairs with a backup and rollback run in the Encoding Fixer integration.": "Bez integracji karta sprawdza nazwy tylko do odczytu i pokazuje, co by się zmieniło. Naprawy z kopią zapasową i cofnięciem działają w integracji Encoding Fixer.",
+  "Read-only check": "Sprawdzenie bez zapisu",
+  "Check names for broken characters": "Sprawdź nazwy pod kątem błędnych znaków",
+  "Reads entity, device and area names, dashboard resources and the titles in storage dashboards. Nothing is changed.": "Odczytuje nazwy encji, urządzeń i obszarów, zasoby dashboardów oraz tytuły w dashboardach zapisanych w Home Assistant. Niczego nie zmienia.",
+  "Check names": "Sprawdź nazwy",
+  "Check again": "Sprawdź ponownie",
+  "Checking…": "Sprawdzanie…",
+  "Findings: {count}": "Wyniki: {count}",
+  "No broken characters were found in the names that were read.": "W odczytanych nazwach nie znaleziono błędnych znaków.",
+  "Some sources could not be read: {sources}. The result covers the rest.": "Nie udało się odczytać części źródeł: {sources}. Wynik obejmuje pozostałe.",
+  "Showing the first {count} of {total} findings.": "Widoczne są pierwsze wyniki: {count} z {total}.",
+  "The check could not be completed.": "Nie udało się wykonać sprawdzenia.",
+  "Repair with a backup and rollback needs the integration.": "Naprawa z kopią zapasową i cofnięciem wymaga integracji.",
+  "Move to the integration": "Przejście na integrację",
+  "Before": "Przed",
+  "After": "Po",
+  "Entity name": "Nazwa encji",
+  "Entity name from its integration": "Nazwa encji nadana przez jej integrację",
+  "Device name": "Nazwa urządzenia",
+  "Device name from its integration": "Nazwa urządzenia nadana przez jej integrację",
+  "Area name": "Nazwa obszaru",
+  "Dashboard resource": "Zasób dashboardu",
+  "Dashboard text": "Tekst dashboardu",
+  "entity names": "nazwy encji",
+  "device names": "nazwy urządzeń",
+  "area names": "nazwy obszarów",
+  "dashboard resources": "zasoby dashboardów",
+  "dashboards": "dashboardy",
+  "Encoding Fixer works best with its integration": "Encoding Fixer działa najlepiej z integracją",
+  "Only the integration provides:": "Tylko integracja daje:",
+  "repairs with a dated backup, verification and automatic rollback": "naprawę z kopią zapasową z datą, weryfikacją i automatycznym cofnięciem",
+  "a check of YAML files: configuration, automations, scripts, scenes and packages": "sprawdzanie plików YAML: konfiguracji, automatyzacji, skryptów, scen i pakietów",
+  "restoring a backup": "przywracanie kopii zapasowej",
+  "the scan action for automations, diagnostic sensors and an event": "akcję skanu dla automatyzacji, czujniki diagnostyczne i zdarzenie",
+  "the sidebar panel": "panel boczny",
+  "Further development and support continue in the integration; the card on its own gets fixes only.": "Dalszy rozwój i wsparcie są w integracji; sama karta dostaje tylko poprawki.",
+  "Close": "Zamknij"
 });
 
   class HAEncodingFixer extends HTMLElement {
@@ -170,6 +373,9 @@
       this._integration = true;
       this._serverAbsent = false;
       this._absentCheckedAt = 0;
+      this._local = null;
+      this._infoClosed = null;
+      this._noticeChecked = null;
       this._bindEvents();
       this._render();
     }
@@ -222,12 +428,14 @@
         this._notice = null;
         this._reloadDomains = [];
         this._serverAbsent = false;
+        this._local = null;
       }
       this._connection = nextConnection;
       this._userId = nextUserId;
       const integrationChanged = this._integration !== this._hasIntegration();
       this._integration = this._hasIntegration();
       if (!hadHass || !value || identityChanged || languageChanged || integrationChanged || wasAdmin !== this._isAdmin()) this._render();
+      if (!this._integration && this._isAdmin()) this._notifyIntegrationAvailable();
       if (this._isAdmin() && this._integration && !this._initialized) {
         this._initialized = true;
         void this._initialize();
@@ -293,6 +501,12 @@
           this._patchSelection();
         }
         if (action === 'clear-preview') this._clearPreview();
+        if (action === 'local-scan') void this._localScan();
+        if (action === 'close-integration-info') {
+          this._infoClosed = MINOR;
+          try { window.localStorage.setItem(INTEGRATION_INFO_KEY, MINOR); } catch { /* hidden for this page only */ }
+          this._render();
+        }
         if (action === 'dismiss-support') {
           try { window.localStorage.setItem(SUPPORT_KEY, '1'); } catch { /* optional preference */ }
           this._render();
@@ -577,6 +791,194 @@
       }
     }
 
+    // ---- The card on its own (no integration): read-only check -------------
+    // Reads names through Home Assistant's own read commands, finds mojibake
+    // with the same rules as the integration and shows "before → after".
+    // Nothing is written: repairs need the integration (backup and rollback).
+    async _localScan() {
+      if (this._busy || !this._isAdmin() || typeof this._hass?.callWS !== 'function') return;
+      const epoch = this._epoch;
+      const hass = this._hass;
+      this._busy = true;
+      this._local = { status: 'scanning', findings: [], failed: [] };
+      this._render();
+      const read = async (type, extra = {}) => {
+        if (!LOCAL_READS.includes(type)) throw { code: 'request_failed' };
+        const result = await hass.callWS({ type, ...extra });
+        if (epoch !== this._epoch) throw { code: 'request_cancelled' };
+        return result;
+      };
+      const list = (value) => Array.isArray(value) ? value : [];
+      const findings = [];
+      const failed = [];
+      const check = (source, field, ref, value) => {
+        if (typeof value !== 'string' || !value) return;
+        let after = value;
+        let kind = 'mojibake';
+        if (source === 'resource' && after.startsWith('\uFEFF')) { after = after.replace(/^\uFEFF+/, ''); kind = 'bom'; }
+        const found = Mojibake.detect(after);
+        if (found && !found.uncertain && found.fixed !== after) { after = found.fixed; kind = 'mojibake'; }
+        if (after !== value) findings.push({ source, field, ref: _asText(ref), before: value, after, kind });
+      };
+      const walk = (node, ref, depth = 0) => {
+        if (!node || typeof node !== 'object' || depth > 16) return;
+        if (Array.isArray(node)) { node.forEach((item) => walk(item, ref, depth + 1)); return; }
+        for (const key of ['title', 'name', 'heading']) check('dashboard', key, ref, node[key]);
+        for (const value of Object.values(node)) if (value && typeof value === 'object') walk(value, ref, depth + 1);
+      };
+      const sources = {
+        entities: async () => {
+          for (const item of list(await read('config/entity_registry/list'))) {
+            check('entity', 'name', item?.entity_id, item?.name);
+            check('entity', 'original_name', item?.entity_id, item?.original_name);
+          }
+        },
+        devices: async () => {
+          for (const item of list(await read('config/device_registry/list'))) {
+            const ref = [item?.manufacturer, item?.model].filter((part) => typeof part === 'string' && part).join(' ');
+            check('device', 'name_by_user', ref, item?.name_by_user);
+            check('device', 'name', ref, item?.name);
+          }
+        },
+        areas: async () => {
+          for (const item of list(await read('config/area_registry/list'))) check('area', 'name', item?.area_id, item?.name);
+        },
+        resources: async () => {
+          for (const item of list(await read('lovelace/resources'))) check('resource', 'url', item?.type || 'module', item?.url);
+        },
+        dashboards: async () => {
+          let dashboards = [];
+          let listFailed = false;
+          try { dashboards = list(await read('lovelace/dashboards/list')); } catch (error) {
+            if (this._errorCode(error) === 'request_cancelled') throw error;
+            listFailed = true;
+          }
+          for (const item of dashboards) check('dashboard', 'title', item?.url_path, item?.title);
+          const storage = dashboards.filter((item) => item?.mode === 'storage' && typeof item.url_path === 'string');
+          for (const urlPath of [null, ...storage.map((item) => item.url_path)]) {
+            let config;
+            try { config = await read('lovelace/config', urlPath ? { url_path: urlPath, force: false } : { force: false }); } catch (error) {
+              if (this._errorCode(error) === 'request_cancelled') throw error;
+              // The default dashboard may be generated automatically or come from YAML.
+              if (urlPath) listFailed = true;
+              continue;
+            }
+            const name = urlPath || 'lovelace';
+            check('dashboard', 'title', name, config?.title);
+            list(config?.views).forEach((view, index) => walk(view, `${name}/${_asText(view?.path || index)}`));
+          }
+          if (listFailed) throw { code: 'request_failed' };
+        },
+      };
+      try {
+        for (const [id, run] of Object.entries(sources)) {
+          try { await run(); } catch (error) {
+            if (this._errorCode(error) === 'request_cancelled') throw error;
+            failed.push(id);
+          }
+          // Let the page breathe between sources on large installations.
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (epoch !== this._epoch) throw { code: 'request_cancelled' };
+        }
+        this._local = { status: failed.length === Object.keys(sources).length ? 'error' : 'done', findings, failed };
+      } catch (error) {
+        if (this._errorCode(error) !== 'request_cancelled' && epoch === this._epoch) this._local = { status: 'error', findings: [], failed };
+      } finally {
+        if (epoch === this._epoch) {
+          this._busy = false;
+          this._render();
+        }
+      }
+    }
+
+    // One Home Assistant notification per minor version, from an administrator's
+    // session only, and only if it is not already there.
+    _notifyIntegrationAvailable() {
+      if (!INTEGRATION_AVAILABLE || this.preview || this._integration || !this._isAdmin()) return;
+      if (this._noticeChecked === MINOR) return;
+      this._noticeChecked = MINOR;
+      try { if (window.localStorage.getItem(INTEGRATION_NOTICE_KEY) === MINOR) return; } catch { /* the existing-notification check still applies */ }
+      const hass = this._hass;
+      if (integrationNoticePending || typeof hass?.callWS !== 'function' || typeof hass?.callService !== 'function') return;
+      const pl = this._language === 'pl';
+      integrationNoticePending = (async () => {
+        try {
+          const existing = await hass.callWS({ type: 'persistent_notification/get' }).catch(() => null);
+          if (!Array.isArray(existing) || !existing.some((item) => item?.notification_id === INTEGRATION_NOTIFICATION_ID)) {
+            await hass.callService('persistent_notification', 'create', {
+              notification_id: INTEGRATION_NOTIFICATION_ID,
+              title: 'Encoding Fixer',
+              message: pl
+                ? `Integracja Encoding Fixer jest dostępna w HACS. Tylko ona naprawia nazwy i pliki YAML z kopią zapasową z datą i automatycznym cofnięciem, sprawdza pliki YAML, przywraca kopie oraz daje akcję skanu, czujniki i panel boczny; dalszy rozwój i wsparcie są w integracji. [Przejście na integrację](${moveUrl(true)})`
+                : `The Encoding Fixer integration is available in HACS. Only the integration repairs names and YAML files with a dated backup and automatic rollback, checks YAML files, restores backups, and adds the scan action, sensors and the sidebar panel; further development and support continue there. [Move to the integration](${moveUrl(false)})`,
+            });
+          }
+          try { window.localStorage.setItem(INTEGRATION_NOTICE_KEY, MINOR); } catch { /* checked against the notification next time */ }
+        } catch (error) {
+          console.debug('[ha-encoding-fixer] integration notice not created:', error);
+        } finally {
+          integrationNoticePending = null;
+        }
+      })();
+    }
+
+    _integrationInfoVisible() {
+      if (!INTEGRATION_AVAILABLE || this.preview || this._integration || !this._isAdmin()) return false;
+      let closed = this._infoClosed;
+      if (!closed) { try { closed = window.localStorage.getItem(INTEGRATION_INFO_KEY); } catch { closed = null; } }
+      return closed !== MINOR;
+    }
+
+    _integrationInfoHtml() {
+      const t = (message, values) => _esc(this._t(message, values));
+      const features = [
+        'repairs with a dated backup, verification and automatic rollback',
+        'a check of YAML files: configuration, automations, scripts, scenes and packages',
+        'restoring a backup',
+        'the scan action for automations, diagnostic sensors and an event',
+        'the sidebar panel',
+      ];
+      return `<aside class="integration-info" data-integration-info role="note">
+          <button type="button" class="info-close" data-action="close-integration-info" aria-label="${t('Close')}" title="${t('Close')}">×</button>
+          <strong>${t('Encoding Fixer works best with its integration')}</strong>
+          <span>${t('Only the integration provides:')}</span>
+          <ul>${features.map((item) => `<li>${t(item)}</li>`).join('')}</ul>
+          <span>${t('Further development and support continue in the integration; the card on its own gets fixes only.')} <a href="${_esc(moveUrl(this._language === 'pl'))}" target="_blank" rel="noopener noreferrer">${t('Move to the integration')}</a></span>
+        </aside>`;
+    }
+
+    _localMarkup() {
+      const t = (message, values) => _esc(this._t(message, values));
+      const local = this._local;
+      const scanning = local?.status === 'scanning';
+      const button = `<button class="primary" data-action="local-scan" type="button" ${this._busy ? 'disabled' : ''}>${t(scanning ? 'Checking…' : local ? 'Check again' : 'Check names')}</button>`;
+      let result = '';
+      if (local?.status === 'error') result = `<div class="empty">${t('The check could not be completed.')}</div>`;
+      else if (local?.status === 'done') {
+        const findings = local.findings;
+        const partial = local.failed.length ? `<div class="notice warning" data-local-partial>${t('Some sources could not be read: {sources}. The result covers the rest.', { sources: local.failed.map((id) => this._t(LOCAL_SOURCES[id])).join(', ') })}</div>` : '';
+        const shown = findings.slice(0, LOCAL_MAX_SHOWN);
+        const more = findings.length > shown.length ? `<div class="notice warning">${t('Showing the first {count} of {total} findings.', { count: shown.length, total: findings.length })}</div>` : '';
+        const repair = `<p class="repair-note" data-repair-needs-integration>${t('Repair with a backup and rollback needs the integration.')}${INTEGRATION_AVAILABLE ? ` <a href="${_esc(moveUrl(this._language === 'pl'))}" target="_blank" rel="noopener noreferrer">${t('Move to the integration')}</a>` : ''}</p>`;
+        result = partial + (findings.length ? `
+          <div class="findings-head"><span data-local-count>${t('Findings: {count}', { count: findings.length })}</span></div>
+          ${more}
+          <ul class="findings local-findings">${shown.map((item) => `
+            <li class="finding local-finding" data-local-finding>
+              <span class="finding-main"><strong>${t(LOCAL_FIELDS[`${item.source}/${item.field}`] || 'Dashboard text')}</strong>${item.ref ? `<small>${_esc(item.ref)}</small>` : ''}</span>
+              <span class="change"><span class="before" aria-label="${t('Before')}">${_esc(item.before)}</span><span class="arrow" aria-hidden="true">→</span><span class="after" aria-label="${t('After')}">${_esc(item.after)}</span></span>
+            </li>`).join('')}</ul>
+          ${repair}` : `<div class="empty success-empty" data-local-count>${t('No broken characters were found in the names that were read.')}</div>`);
+      }
+      return `
+          <section class="panel" data-local-check>
+            <div class="section-title"><div><span class="eyebrow">${t('Read-only check')}</span><h2>${t('Check names for broken characters')}</h2></div><span class="status-dot">${t('Read-only preview')}</span></div>
+            <p class="muted">${t('Reads entity, device and area names, dashboard resources and the titles in storage dashboards. Nothing is changed.')}</p>
+            ${result}
+            ${button}
+          </section>`;
+    }
+
     _targetMarkup() {
       const t = (message, values) => _esc(this._t(message, values));
       if (this._targetsError) return `<p class="muted">${t('The server allowlist could not be loaded.')}</p><button class="secondary" data-action="retry-targets" type="button" ${this._targetsLoading ? 'disabled' : ''}>${t('Retry loading targets')}</button>`;
@@ -687,9 +1089,12 @@
         return;
       }
       if (!this._integration || this._serverAbsent) {
-        this._renderedHtml = null;
         this._renderedPreviewId = null;
-        this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><header><div><span class="eyebrow">${t('Home Assistant · local only')}</span><h1>Encoding Fixer</h1><p data-card-only>${t('Previews, repairs and backups run in the Encoding Fixer integration. Add it in Settings → Devices & services to use this card.')}</p></div></header></ha-card>`;
+        const html = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><header><div><span class="eyebrow">${t('Home Assistant · local only')}</span><h1>Encoding Fixer</h1><p data-card-only>${t('On its own this card checks names read-only and shows what would change. Repairs with a backup and rollback run in the Encoding Fixer integration.')}</p></div><span class="shield">${t('Admin')}</span></header>${this._integrationInfoVisible() ? this._integrationInfoHtml() : ''}${this._localMarkup()}${this._config.show_support !== false && !supportDismissed() ? ownDonateFooter((message) => this._t(message)) : ''}</ha-card>`;
+        if (html === this._renderedHtml) return;
+        this._renderedHtml = html;
+        this.shadowRoot.innerHTML = html;
+        if (focusAttribute) this.shadowRoot.querySelector(`[${focusAttribute}="${focusValue}"]`)?.focus({ preventScroll: true });
         return;
       }
       const tabs = ['targets', 'review', 'recovery'];
@@ -799,6 +1204,18 @@
       .donate { display:flex; align-items:center; justify-content:center; gap:12px; padding:8px 16px; border-top:1px solid var(--divider-color); color:var(--secondary-text-color); font-size:12px; line-height:1.4; }
       .donate a { color:var(--primary-color); font-weight:750; text-decoration:none; }
       .donate button { width:auto; border:0; background:transparent; color:var(--secondary-text-color); cursor:pointer; padding:2px 6px; }
+      .integration-info { position:relative; display:flex; flex-direction:column; gap:4px; margin:18px; padding:14px 48px 14px 16px; border:1px solid var(--divider-color); border-radius:12px; background:var(--secondary-background-color, transparent); color:var(--primary-text-color); font-size:13.5px; line-height:1.6; }
+      .integration-info ul { margin:2px 0; padding-left:20px; }
+      .integration-info a,.repair-note a { color:var(--primary-color); font-weight:700; }
+      .integration-info .info-close { position:absolute; top:4px; right:4px; width:auto; padding:0; min-width:44px; min-height:44px; background:transparent; color:var(--secondary-text-color); font-size:20px; }
+      .local-findings { list-style:none; margin:0 0 4px; }
+      .local-finding { cursor:default; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); column-gap:16px; }
+      .local-finding small { overflow-wrap:anywhere; }
+      .change { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; min-width:0; overflow-wrap:anywhere; }
+      .change .before { color:var(--secondary-text-color); text-decoration:line-through; }
+      .change .after { font-weight:700; }
+      .repair-note { margin:14px 0; color:var(--secondary-text-color); font-size:13.5px; line-height:1.65; }
+      .panel > .muted { margin-bottom:16px; }
       .permission { padding:40px 28px; } .permission h2 { color:var(--primary-text-color); margin:14px 0 8px; } .permission p { max-width:540px; margin:auto; }
       @media (max-width:600px) {
         header,.section-title,.donate { flex-direction:column; }
@@ -806,6 +1223,7 @@
         .status-dot { align-self:flex-start; }
         .verified { display:none; }
         .finding { grid-template-columns:20px minmax(0,1fr); }
+        .local-finding { grid-template-columns:minmax(0,1fr); row-gap:6px; }
         .panel { margin:12px; padding:18px 16px; }
         .findings { max-height:60vh; }
         button { width:100%; }
@@ -824,6 +1242,7 @@
         header { padding:22px 20px; } h1 { font-size:26px; }
         .status-dot { align-self:flex-start; }
         .finding { grid-template-columns:20px minmax(0,1fr); }
+        .local-finding { grid-template-columns:minmax(0,1fr);row-gap:6px; }
         .verified { grid-column:2;justify-self:start; }
         .panel { margin:12px;padding:18px 16px; }
         .findings { max-height:60vh; }
@@ -890,6 +1309,8 @@
   }
   if (!customElements.get('ha-encoding-fixer-editor')) customElements.define('ha-encoding-fixer-editor', HAEncodingFixerEditor);
 
+  // The detector is shared with tests that compare it to the integration's scanner.
+  HAEncodingFixer.mojibake = Mojibake;
   if (!customElements.get('ha-encoding-fixer')) customElements.define('ha-encoding-fixer', HAEncodingFixer);
   // The sidebar panel element comes from the same module as the card, so the
   // panel works from whichever copy the dashboards load.

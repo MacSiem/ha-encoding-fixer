@@ -1,5 +1,6 @@
 """Regression coverage for component-local persistence isolation."""
 from pathlib import Path
+import re
 import unittest
 
 
@@ -17,7 +18,15 @@ class PersistenceIsolationTest(unittest.TestCase):
                 source = (ROOT / relative_path).read_text(encoding="utf-8")
                 self.assertNotIn("window._haToolsPersistence", source)
                 self.assertNotIn("full impl in ha-tools-panel", source)
-                self.assertEqual(source.count("window.localStorage"), 2)
+                # Display preferences only: the support link and, since 6.4.0,
+                # the closed note and the sent notification of the card on its own.
+                uses = re.findall(r"window\.localStorage\.(\w+)\((\w+)", source)
+                self.assertEqual(source.count("window.localStorage"), len(uses))
+                self.assertEqual(
+                    sorted(set(uses)),
+                    [("getItem", "INTEGRATION_INFO_KEY"), ("getItem", "INTEGRATION_NOTICE_KEY"), ("getItem", "SUPPORT_KEY"),
+                     ("setItem", "INTEGRATION_INFO_KEY"), ("setItem", "INTEGRATION_NOTICE_KEY"), ("setItem", "SUPPORT_KEY")],
+                )
                 self.assertIn("window.localStorage.getItem(SUPPORT_KEY)", source)
                 self.assertIn("window.localStorage.setItem(SUPPORT_KEY, '1')", source)
                 self.assertNotIn("sessionStorage", source)

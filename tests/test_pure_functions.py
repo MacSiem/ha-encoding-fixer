@@ -151,6 +151,16 @@ class AuthorizationRegressionTests(unittest.TestCase):
             "config/entity_registry/update",
             "shell_command",
             "limited legacy",
+            # 6.4.0: the card on its own only reads (registries, dashboards).
+            "device_registry/update",
+            "area_registry/update",
+            "lovelace/resources/update",
+            "lovelace/resources/create",
+            "lovelace/resources/delete",
+            "lovelace/config/save",
+            "call_service",
+            "check_config",
+            "callApi",
         ):
             with self.subTest(forbidden=forbidden):
                 self.assertNotIn(forbidden, card)
