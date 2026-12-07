@@ -1,18 +1,31 @@
-"""Serve the bundled card and register it with Lovelace and the sidebar."""
+"""Serve the bundled card and keep exactly one source of it, without asking anyone.
+
+The card can come from two places: the integration's own copy and a Dashboard
+(HACS plugin) download in ``www/community/ha-encoding-fixer``. The newer copy
+serves the card; with the same version the integration's copy does. Only
+resources at three exact paths are ever changed: the integration's own path,
+``/hacsfiles/ha-encoding-fixer/ha-encoding-fixer.js`` and
+``/local/community/ha-encoding-fixer/ha-encoding-fixer.js``. A copy anywhere
+else belongs to the administrator and is left alone. YAML-managed resources are
+never edited; there the integration only adds its module when no listed copy
+can load. The sidebar panel imports the module the dashboards load.
+"""
 
 from __future__ import annotations
 
-import logging
-import re
 import asyncio
 from copy import deepcopy
+from datetime import timedelta
+import logging
+import os
 from pathlib import Path
+import re
 from typing import Any
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import HomeAssistantView
-from homeassistant.core import CoreState, HomeAssistant
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.core import CoreState, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
 from .const import (
@@ -20,7 +33,6 @@ from .const import (
     CARD_FILENAME,
     CARD_URL,
     CARD_URL_PATH,
-    DOMAIN,
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL_PATH,
@@ -30,15 +42,34 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 DATA_STATIC = "ha_encoding_fixer_static_registered"
-DATA_EXTRA_URL = "ha_encoding_fixer_extra_url"
 DATA_OWNERSHIP = "ha_encoding_fixer_frontend_ownership"
 OWNERSHIP_KEY = "ha_encoding_fixer.frontend"
-LEGACY_CARD_ISSUE = "legacy_card_resource"
 # The current versioned URL changes with every release, so browsers may keep
-# it. Any other URL (legacy ``?v=`` values, no version) must revalidate so an
+# it. Any other URL (older ``?v=`` values, no version) must revalidate so an
 # upgrade is never hidden behind a stale cached module.
 CACHE_VERSIONED = "public, max-age=31536000, immutable"
 CACHE_REVALIDATE = "no-cache"
+
+# The Dashboard (HACS plugin) download of this repository: the same card under
+# the repository's file name.
+PLUGIN_DIRECTORY = "ha-encoding-fixer"
+PLUGIN_FILENAME = "ha-encoding-fixer.js"
+OWN_PATH = CARD_URL
+HACS_PATH = f"/hacsfiles/{PLUGIN_DIRECTORY}/{PLUGIN_FILENAME}"
+COMMUNITY_PATH = f"/local/community/{PLUGIN_DIRECTORY}/{PLUGIN_FILENAME}"
+PLUGIN_PATHS = (HACS_PATH, COMMUNITY_PATH)
+MANAGED_PATHS = (OWN_PATH, *PLUGIN_PATHS)
+COPY_FILENAMES = (CARD_FILENAME, PLUGIN_FILENAME)
+# Resource changes come in short bursts; one pass after the burst is enough,
+# and it never runs inside the caller's own resource change.
+RECONCILE_DELAY = 1.0
+# YAML resources do not change at runtime, but the Dashboard download can be
+# removed or downloaded again; its file is checked this often.
+YAML_RECHECK_INTERVAL = timedelta(seconds=15)
+_HEADER = re.compile(rb"ha-encoding-fixer v(\d+)\.(\d+)\.(\d+)\b")
+
+INTEGRATION = "integration"
+PLUGIN = "plugin"
 
 
 class CardView(HomeAssistantView):
@@ -68,7 +99,12 @@ class CardView(HomeAssistantView):
 
 
 class _ResourceOwnership:
-    """Serialize changes and keep durable receipts for resources we create."""
+    """Serialize resource changes and retain durable creation receipts.
+
+    A receipt names the resource the integration created. It is kept while that
+    resource serves the integration's copy and dropped when the resource goes
+    to the Dashboard download, is removed, or is edited by someone else.
+    """
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
@@ -135,30 +171,6 @@ async def _delete_owned(
     owned[:] = remaining
 
 
-def _update_legacy_card_issue(hass: HomeAssistant, foreign: list[dict[str, Any]]) -> None:
-    """Raise a Repairs entry while another card copy replaces the bundled one.
-
-    Resources on the integration's own stock path load the bundled file and
-    are not reported; any other copy (for example a HACS dashboard download)
-    wins over the bundled card on dashboards.
-    """
-    other = [item.get("url", "").split("?", 1)[0] for item in foreign
-             if item.get("url", "").split("?", 1)[0] != CARD_URL]
-    if not other:
-        ir.async_delete_issue(hass, DOMAIN, LEGACY_CARD_ISSUE)
-        return
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        LEGACY_CARD_ISSUE,
-        is_fixable=False,
-        is_persistent=False,
-        severity=ir.IssueSeverity.WARNING,
-        translation_key=LEGACY_CARD_ISSUE,
-        translation_placeholders={"url": other[0], "bundled": CARD_URL},
-    )
-
-
 def versioned_card_url() -> str:
     """Return the cache-busting URL of the bundled card."""
     return f"{CARD_URL}?v={VERSION}"
@@ -197,169 +209,402 @@ def _lovelace_mode(hass: HomeAssistant) -> str | None:
     return lovelace.get("mode") if isinstance(lovelace, dict) else None
 
 
-def _is_foreign_copy(url: str) -> bool:
-    path = url.split("?", 1)[0]
-    filename = path.rsplit("/", 1)[-1]
-    return filename in {CARD_FILENAME, "ha-encoding-fixer.js"}
+async def _async_ensure_loaded(resources: Any) -> None:
+    if not getattr(resources, "loaded", True):
+        await resources.async_load()
+        resources.loaded = True
 
 
-def _is_old_stock_resource(item: dict[str, Any]) -> bool:
-    """Recognize only the historic stock URL and a strictly older release."""
-    if item.get("type") != "module":
-        return False
-    component = r"(0|[1-9][0-9]{0,8})"
-    version_pattern = rf"{component}\.{component}\.{component}"
-    match = re.fullmatch(
-        re.escape(CARD_URL) + rf"\?v={version_pattern}", item.get("url", "")
-    )
-    current = re.fullmatch(version_pattern, VERSION)
-    if not match or not current:
-        return False
-    return tuple(map(int, match.groups())) < tuple(map(int, current.groups()))
+def _path(url: Any) -> str:
+    return url.split("?", 1)[0] if isinstance(url, str) else ""
 
 
-async def async_register_card(hass: HomeAssistant) -> str:
-    """Make the card available to dashboards.
+def _is_copy(url: Any) -> bool:
+    return _path(url).rsplit("/", 1)[-1] in COPY_FILENAMES
 
-    Storage-mode dashboards get a Lovelace resource (loaded like any HACS card,
-    no page-load race). If the card is already loaded from another resource
-    (for example the HACS Dashboard install of this repository), nothing is
-    added so the element is not loaded twice. YAML-mode dashboards fall back to
-    ``add_extra_js_url``. Returns how the card was registered.
-    """
-    url = versioned_card_url()
+
+def _is_managed(item: dict[str, Any]) -> bool:
+    # A stylesheet entry on one of these paths is not a card source; leave it.
+    return item.get("type", "module") == "module" and _path(item.get("url", "")) in MANAGED_PATHS
+
+
+def _components(hass: HomeAssistant) -> Any:
+    return getattr(getattr(hass, "config", None), "components", None) or ()
+
+
+def _extra_urls(hass: HomeAssistant) -> Any:
+    # HA exposes a UrlManager with a public .urls frozenset; it is not iterable.
+    extra_modules = hass.data.get(frontend.DATA_EXTRA_MODULE_URL)
+    return getattr(extra_modules, "urls", extra_modules) or ()
+
+
+def _plugin_file(hass: HomeAssistant) -> str:
+    return hass.config.path("www", "community", PLUGIN_DIRECTORY, PLUGIN_FILENAME)
+
+
+def _read_plugin_version(path: str) -> tuple[int, ...] | None:
+    """None when the Dashboard download is absent, () when its version is unknown."""
+    try:
+        with open(path, "rb") as file:
+            first = file.readline(512)
+    except OSError:
+        return None
+    match = _HEADER.search(first)
+    return tuple(int(part) for part in match.groups()) if match else ()
+
+
+async def async_plugin_version(hass: HomeAssistant) -> tuple[int, ...] | None:
+    """Version in the first line of the Dashboard download's card file."""
+    return await hass.async_add_executor_job(_read_plugin_version, _plugin_file(hass))
+
+
+def _own_version() -> tuple[int, ...]:
+    try:
+        return tuple(int(part) for part in VERSION.split("."))
+    except ValueError:
+        return ()
+
+
+def _winner(plugin_version: tuple[int, ...] | None) -> str:
+    """The newer copy wins; the same (or an unreadable) version goes to the integration."""
+    if plugin_version and plugin_version > _own_version():
+        return PLUGIN
+    return INTEGRATION
+
+
+def _engine_path(hass: HomeAssistant) -> str:
+    # HACS serves /hacsfiles; Home Assistant's own catalog uses /local/community.
+    # Either keeps managing a resource under its path on its next update.
+    return HACS_PATH if "hacs" in _components(hass) else COMMUNITY_PATH
+
+
+def _plugin_url(hass: HomeAssistant, plugin_version: tuple[int, ...] | None) -> str:
+    version = ".".join(str(part) for part in plugin_version) if plugin_version else VERSION
+    return f"{_engine_path(hass)}?v={version}"
+
+
+def _foreign_copies(
+    hass: HomeAssistant, items: list[dict[str, Any]], receipt: dict[str, Any],
+) -> list[str]:
+    """Copies the integration never changes: other paths and frontend extra modules."""
+    urls = [url for url in _extra_urls(hass) if url != receipt.get("extra_url")]
+    urls.extend(item.get("url", "") for item in items
+                if item.get("type", "module") == "module" and not _is_managed(item))
+    return [url for url in urls if _is_copy(url)]
+
+
+def _served_file(hass: HomeAssistant, path: str) -> str | None:
+    """The file behind a /local or /hacsfiles path, or None for any other path."""
+    for prefix, base in (("/hacsfiles/", ("www", "community")), ("/local/", ("www",))):
+        if path.startswith(prefix):
+            return hass.config.path(*base, *path[len(prefix):].split("/"))
+    return None
+
+
+def new_receipt() -> dict[str, Any]:
+    """What one run of the integration added and follows."""
+    return {"extra_url": None, "card_url": versioned_card_url(), "panel": None,
+            "panel_snapshot": None, "closed": False, "pending": None, "unsubscribe": [],
+            "result": None}
+
+
+async def async_reconcile_card(hass: HomeAssistant, receipt: dict[str, Any]) -> str:
+    """Make the card load from exactly one source; safe to call any number of times."""
     state = _ownership(hass)
     async with state.lock:
+        if receipt["closed"]:
+            return "unavailable"
         resources = _resources(hass)
-        if resources is not None and hasattr(resources, "async_create_item") and _lovelace_mode(hass) != "yaml":
-            if not getattr(resources, "loaded", True):
-                await resources.async_load()
-                resources.loaded = True
-            owned = await _reconcile_owned(state, resources)
-            owned_ids = {record["id"] for record in owned}
-            items = list(resources.async_items())
-            foreign = [item for item in items if item.get("id") not in owned_ids
-                       and _is_foreign_copy(item.get("url", ""))]
-            _update_legacy_card_issue(hass, foreign)
-            if foreign:
-                for record in list(owned):
-                    await _delete_owned(state, resources, owned, record)
-                # Never displace another installed copy. Only update an exact
-                # historic stock URL; the resource remains user-managed.
-                if all(item.get("url", "").split("?", 1)[0] == CARD_URL for item in foreign):
-                    for item in foreign:
-                        if not _is_old_stock_resource(item):
-                            continue
-                        current = next((entry for entry in resources.async_items()
-                                        if entry.get("id") == item.get("id")), None)
-                        if current is not None and _receipt(current) == _receipt(item):
-                            await resources.async_update_item(
-                                item["id"], {"res_type": "module", "url": url}
-                            )
-                _LOGGER.info("Encoding Fixer card already loaded from %s", foreign[0].get("url"))
-                return "existing_resource"
-            if owned:
-                first, *rest = owned
-                if first["url"] != url or first["type"] != "module":
-                    previous = first
-                    await resources.async_update_item(
-                        first["id"], {"res_type": "module", "url": url}
-                    )
-                    current = next((item for item in resources.async_items()
-                                    if item.get("id") == first["id"]), None)
-                    if current is None or _receipt(current) != {
-                        "id": first["id"], "url": url, "type": "module"
-                    }:
-                        await state.save(rest)
-                        if current is not None and _is_foreign_copy(current.get("url", "")):
-                            return "existing_resource"
-                        raise ValueError("Encoding Fixer resource changed during update")
-                    first = _receipt(current)
-                    owned = [first, *rest]
-                    try:
-                        await state.save(owned)
-                    except Exception:
-                        # The old receipt is still durable. Roll back only if the
-                        # same resource still has the exact post-update identity.
-                        current = next((item for item in resources.async_items()
-                                        if item.get("id") == first["id"]), None)
-                        updated_receipt = {"id": first["id"], "url": url, "type": "module"}
-                        if current is not None and _receipt(current) == updated_receipt:
-                            await resources.async_update_item(
-                                previous["id"], {"res_type": previous["type"], "url": previous["url"]}
-                            )
-                        raise
-                for record in list(owned[1:]):
-                    await _delete_owned(state, resources, owned, record)
-                return "resource"
-            created = await resources.async_create_item({"res_type": "module", "url": url})
-            if not isinstance(created.get("id"), str) or not created["id"]:
-                raise ValueError("Lovelace did not return a created resource ID")
-            record = _receipt(created)
-            current = next((item for item in resources.async_items()
-                            if item.get("id") == record["id"]), None)
-            if current is None or _receipt(current) != record:
-                if current is not None and _is_foreign_copy(current.get("url", "")):
-                    return "existing_resource"
-                raise ValueError("Encoding Fixer resource changed during creation")
-            try:
-                await state.save([*owned, record])
-            except Exception:
-                current = next((item for item in resources.async_items()
-                                if item.get("id") == record["id"]), None)
-                if current is not None and _receipt(current) == record:
-                    await resources.async_delete_item(record["id"])
-                raise
-            return "resource"
+        if resources is None:
+            result = _set_extra(hass, receipt, True)
+        elif _lovelace_mode(hass) == "yaml" or not hasattr(resources, "async_create_item"):
+            # Resources this integration cannot change are read, never edited.
+            result = await _async_reconcile_yaml(hass, receipt, resources)
+        else:
+            await _async_ensure_loaded(resources)
+            if receipt["closed"]:
+                return "unavailable"
+            result = await _async_reconcile_storage(hass, receipt, state, resources)
+        if result != "unavailable":
+            receipt["result"] = result
+            _sync_panel(hass, receipt)
+        return result
+
+
+def _set_extra(hass: HomeAssistant, receipt: dict[str, Any], wanted: bool) -> str:
+    """Add or remove only the module URL this run added (YAML, or no resources)."""
+    url = versioned_card_url()
+    if receipt["extra_url"] and (not wanted or receipt["extra_url"] != url):
+        if receipt["extra_url"] in _extra_urls(hass):
+            frontend.remove_extra_js_url(hass, receipt["extra_url"])
+        receipt["extra_url"] = None
+    if wanted and not receipt["extra_url"] and url not in _extra_urls(hass):
+        # Extra modules are a set: an existing URL belongs to whoever added it.
         frontend.add_extra_js_url(hass, url)
-        hass.data[DATA_EXTRA_URL] = url
-        return "extra_js_url"
+        receipt["extra_url"] = url
+    receipt["card_url"] = url
+    return "extra_module" if wanted else "existing_resource"
+
+
+def _listed_copy_loads(url: str, files: dict[str, str | None]) -> bool:
+    """A YAML copy loads when it is the integration's or its file is on disk."""
+    if _path(url) == OWN_PATH:
+        return True
+    path = files.get(url)
+    return path is None or os.path.isfile(path)
+
+
+async def _async_reconcile_yaml(
+    hass: HomeAssistant, receipt: dict[str, Any], resources: Any,
+) -> str:
+    """Never edit YAML; add the module only when no listed copy can load."""
+    copies = [item.get("url", "") for item in resources.async_items() or ()
+              if item.get("type", "module") == "module" and _is_copy(item.get("url", ""))]
+    copies += _foreign_copies(hass, [], receipt)
+    files = {url: _served_file(hass, _path(url)) for url in copies}
+    working = await hass.async_add_executor_job(
+        lambda: [url for url in copies if _listed_copy_loads(url, files)])
+    if receipt["closed"]:
+        return "unavailable"
+    result = _set_extra(hass, receipt, not working)
+    managed = [url for url in working if _path(url) in MANAGED_PATHS]
+    if managed:
+        receipt["card_url"] = managed[0]
+    if len(working) > 1:
+        _LOGGER.debug("Encoding Fixer card is listed more than once: %s", working)
+    return result
+
+
+async def _async_reconcile_storage(
+    hass: HomeAssistant, receipt: dict[str, Any], state: _ResourceOwnership, resources: Any,
+) -> str:
+    plugin_version = await async_plugin_version(hass)
+    owned = await _reconcile_owned(state, resources)
+    if receipt["closed"]:
+        return "unavailable"
+    # In storage mode one resource serves the card, never an extra module.
+    _set_extra(hass, receipt, False)
+    url = versioned_card_url()
+    items = list(resources.async_items())
+    managed = [item for item in items if _is_managed(item)]
+    foreign = _foreign_copies(hass, items, receipt)
+    if foreign:
+        _LOGGER.debug("Encoding Fixer card copies left as they are: %s", foreign)
+    owned_ids = {record["id"] for record in owned}
+    winner = _winner(plugin_version)
+    if winner == PLUGIN:
+        preferred = _engine_path(hass)
+        plugin_items = sorted((item for item in managed if _path(item["url"]) in PLUGIN_PATHS),
+                              key=lambda item: _path(item["url"]) != preferred)
+        if plugin_items:
+            keep, target = plugin_items[0], plugin_items[0]["url"]  # HACS keeps managing it
+        else:
+            keep, target = (managed[0] if managed else None), _plugin_url(hass, plugin_version)
+    else:
+        # The resource the integration created serves its copy first, then any other on its path.
+        own = sorted((item for item in managed if _path(item["url"]) == OWN_PATH),
+                     key=lambda item: item["id"] not in owned_ids)
+        keep, target = (own[0] if own else managed[0] if managed else None), url
+    if keep is None and foreign:
+        # The administrator's own copy loads the card; adding one would load it twice.
+        receipt["card_url"] = url
+        return "foreign_resource"
+    if keep is None:
+        if winner == PLUGIN:
+            await resources.async_create_item({"res_type": "module", "url": target})
+        else:
+            await _async_create_owned(state, resources, target)
+        receipt["card_url"] = target
+        return winner
+    if keep["url"] != target:
+        # In place: the resource keeps its ID, so dashboards never lose the card.
+        updated = await resources.async_update_item(
+            keep["id"], {"res_type": "module", "url": target})
+        keep = {**keep, **(updated or {}), "url": target}
+    for item in managed:
+        if item["id"] != keep["id"]:
+            await resources.async_delete_item(item["id"])
+    # The receipt follows the created resource while it serves the integration's copy.
+    next_owned = ([_receipt({**keep, "type": "module"})]
+                  if keep["id"] in owned_ids and winner == INTEGRATION else [])
+    if next_owned != owned:
+        await state.save(next_owned)
+    receipt["card_url"] = target
+    return winner
+
+
+async def _async_create_owned(state: _ResourceOwnership, resources: Any, url: str) -> None:
+    """Create the integration's resource and keep a durable receipt of it."""
+    created = await resources.async_create_item({"res_type": "module", "url": url})
+    if not isinstance(created.get("id"), str) or not created["id"]:
+        raise ValueError("Lovelace did not return a created resource ID")
+    record = _receipt(created)
+    try:
+        await state.save([record])
+    except Exception:
+        # Store I/O yields; a user may have edited this same ID meanwhile.
+        current = next((item for item in resources.async_items()
+                        if item.get("id") == record["id"]), None)
+        if current is not None and _receipt(current) == record:
+            await resources.async_delete_item(record["id"])
+        raise
+
+
+def _sync_panel(hass: HomeAssistant, receipt: dict[str, Any]) -> None:
+    """Let the sidebar panel import the card module the dashboards load."""
+    panel = receipt.get("panel")
+    if (panel is None or hass.data.get(frontend.DATA_PANELS, {}).get(PANEL_URL_PATH) is not panel
+            or panel.to_response() != receipt.get("panel_snapshot")):
+        return
+    url = receipt.get("card_url") or versioned_card_url()
+    custom = panel.config.get("_panel_custom")
+    if isinstance(custom, dict) and custom.get("module_url") != url:
+        custom["module_url"] = url
+        receipt["panel_snapshot"] = deepcopy(panel.to_response())
+        bus = getattr(hass, "bus", None)
+        if bus is not None:
+            # Open browsers fetch the panel list again and import the new module.
+            bus.async_fire(frontend.EVENT_PANELS_UPDATED)
+
+
+def _schedule(hass: HomeAssistant, receipt: dict[str, Any]) -> None:
+    if receipt["closed"] or receipt.get("pending"):
+        return
+
+    async def run() -> None:
+        await asyncio.sleep(RECONCILE_DELAY)
+        receipt["pending"] = None
+        try:
+            await async_reconcile_card(hass, receipt)
+        except Exception:  # noqa: BLE001 - the next change or start tries again
+            _LOGGER.warning("Encoding Fixer card resource could not be updated", exc_info=True)
+
+    receipt["pending"] = hass.async_create_background_task(run(), "ha_encoding_fixer card source")
+
+
+def _watch(hass: HomeAssistant, receipt: dict[str, Any]) -> None:
+    """Follow Dashboard downloads being removed, updated or downloaded again."""
+    resources = _resources(hass)
+    if resources is None:
+        return
+    if _lovelace_mode(hass) == "yaml":
+        @callback
+        def recheck(_now: Any) -> None:
+            _schedule(hass, receipt)
+
+        receipt["unsubscribe"].append(
+            async_track_time_interval(hass, recheck, YAML_RECHECK_INTERVAL))
+    elif hasattr(resources, "async_add_change_set_listener"):
+        async def changed(_change_set: Any) -> None:
+            # Never change resources inside the caller's notification (it may
+            # still iterate them); the pass runs after the burst instead.
+            _schedule(hass, receipt)
+
+        receipt["unsubscribe"].append(resources.async_add_change_set_listener(changed))
+
+
+async def async_remove_card_resources(hass: HomeAssistant) -> str | None:
+    """Integration removed or disabled: hand its resource back to the Dashboard download.
+
+    With the download on disk the integration's resource is pointed at it in
+    place; without it the resource is removed, since its path is gone after the
+    next restart. Other resources are not touched; YAML is never edited.
+    """
+    resources = _resources(hass)
+    if (resources is None or not hasattr(resources, "async_delete_item")
+            or _lovelace_mode(hass) == "yaml"):
+        return None
+    state = _ownership(hass)
+    async with state.lock:
+        await _async_ensure_loaded(resources)
+        items = list(resources.async_items())
+        own = [item for item in items if _is_managed(item) and _path(item["url"]) == OWN_PATH]
+        if not own:
+            return None
+        plugin_version = await async_plugin_version(hass)
+        result = "removed"
+        if plugin_version is not None and not any(
+                _is_managed(item) and _path(item["url"]) in PLUGIN_PATHS for item in items):
+            await resources.async_update_item(
+                own[0]["id"], {"res_type": "module", "url": _plugin_url(hass, plugin_version)})
+            own, result = own[1:], PLUGIN
+        for item in own:
+            await resources.async_delete_item(item["id"])
+        return result
 
 
 async def async_unregister_card(hass: HomeAssistant) -> None:
-    """Remove only this integration's resource or YAML fallback."""
-    ir.async_delete_issue(hass, DOMAIN, LEGACY_CARD_ISSUE)
-    if url := hass.data.pop(DATA_EXTRA_URL, None):
-        try:
-            frontend.remove_extra_js_url(hass, url)
-        except KeyError:
-            pass
+    """Delete only resources with still-valid durable creation receipts."""
     state = _ownership(hass)
     async with state.lock:
         resources = _resources(hass)
         if resources is None or not hasattr(resources, "async_delete_item"):
+            # A missing collection does not prove the resources were removed.
             if await state.load():
                 raise ValueError("Lovelace resources unavailable for ownership cleanup")
             return
-        if not getattr(resources, "loaded", True):
-            await resources.async_load()
-            resources.loaded = True
+        await _async_ensure_loaded(resources)
         owned = await _reconcile_owned(state, resources)
         for record in list(owned):
             await _delete_owned(state, resources, owned, record)
 
 
-async def async_register_panel(hass: HomeAssistant) -> bool:
+async def async_register(hass: HomeAssistant) -> dict[str, Any]:
+    """Settle the card source, follow later resource changes and add the panel."""
+    receipt = new_receipt()
+    try:
+        await async_reconcile_card(hass, receipt)
+        _watch(hass, receipt)
+        await _async_register_panel(hass, receipt)
+    except BaseException:
+        await async_unregister(hass, receipt)
+        raise
+    return receipt
+
+
+async def _async_register_panel(hass: HomeAssistant, receipt: dict[str, Any]) -> None:
     """Add the admin-only sidebar panel unless the URL path is already taken."""
-    panels = hass.data.get(frontend.DATA_PANELS, {})
-    if PANEL_URL_PATH in panels:
-        _LOGGER.info("Sidebar path /%s is already in use; not adding the Encoding Fixer panel", PANEL_URL_PATH)
-        return False
+    if PANEL_URL_PATH in hass.data.get(frontend.DATA_PANELS, {}):
+        _LOGGER.info("Sidebar path /%s is already in use; not adding the Encoding Fixer panel",
+                     PANEL_URL_PATH)
+        return
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=CARD_ELEMENT,
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
-        module_url=versioned_card_url(),
+        # The module the dashboards load: the integration's copy or a newer Dashboard download.
+        module_url=receipt.get("card_url") or versioned_card_url(),
         embed_iframe=False,
         require_admin=True,
         config={},
     )
-    return True
+    receipt["panel"] = hass.data[frontend.DATA_PANELS].get(PANEL_URL_PATH)
+    receipt["panel_snapshot"] = deepcopy(receipt["panel"].to_response())
 
 
-def async_unregister_panel(hass: HomeAssistant) -> None:
-    """Remove the sidebar panel this integration added (callers track ownership)."""
-    if PANEL_URL_PATH in hass.data.get(frontend.DATA_PANELS, {}):
-        frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+async def async_unregister(hass: HomeAssistant, receipt: dict[str, Any] | None) -> None:
+    """Stop following changes and remove only what this run added.
+
+    Resources stay: unloading also happens on every reload.
+    """
+    if receipt is None:
+        return
+    receipt["closed"] = True
+    unsubscribe = receipt.get("unsubscribe") or []
+    while unsubscribe:
+        unsubscribe.pop()()
+    pending = receipt.get("pending")
+    if pending is not None and not pending.done():
+        pending.cancel()
+    async with _ownership(hass).lock:
+        url = receipt.get("extra_url")
+        if url and url in _extra_urls(hass):
+            frontend.remove_extra_js_url(hass, url)
+        receipt["extra_url"] = None
+        panel = receipt.get("panel")
+        if (panel is not None and hass.data.get(frontend.DATA_PANELS, {}).get(PANEL_URL_PATH) is panel
+                and panel.to_response() == receipt.get("panel_snapshot")):
+            frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+        receipt["panel"] = None

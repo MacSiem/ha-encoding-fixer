@@ -5,8 +5,7 @@ from __future__ import annotations
 DOMAIN = "ha_encoding_fixer"
 VERSION = "6.3.0"
 
-DATA_FRONTEND_REGISTERED = "_frontend_registered"
-DATA_PANEL_REGISTERED = "_panel_registered"
+DATA_FRONTEND = "_frontend"
 DATA_WS_REGISTERED = "_ws_registered"
 DATA_WORKFLOW = "_workflow"
 DATA_SERVICES_REGISTERED = "_services_registered"

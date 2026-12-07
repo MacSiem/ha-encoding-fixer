@@ -26,12 +26,6 @@
       }
     }
   },
-  "issues": {
-    "legacy_card_resource": {
-      "title": "Starsza karta Encoding Fixer zastępuje kartę z integracji",
-      "description": "Pulpity wczytują kartę Encoding Fixer z `{url}` zamiast karty dołączonej do tej integracji (`{bundled}`). Ta kopia może być starsza od integracji i nie aktualizuje się razem z nią. Usuń ten wpis w Ustawienia → Pulpity → ⋮ → Zasoby (oraz pobranie z HACS jako karty pulpitu, jeśli je zainstalowano), a następnie odśwież przeglądarkę. Panel Encoding Fixer na pasku bocznym zawsze używa karty z integracji."
-    }
-  },
   "services": {
     "scan": {
       "name": "Skanuj w poszukiwaniu błędów kodowania",

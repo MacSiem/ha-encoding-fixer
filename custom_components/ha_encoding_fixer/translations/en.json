@@ -26,12 +26,6 @@
       }
     }
   },
-  "issues": {
-    "legacy_card_resource": {
-      "title": "An older Encoding Fixer card replaces the bundled card",
-      "description": "Dashboards load the Encoding Fixer card from `{url}` instead of the card bundled with this integration (`{bundled}`). That copy may be older than the integration and is not updated with it. Remove that entry in Settings → Dashboards → ⋮ → Resources (and remove the HACS dashboard download if you installed one), then reload the browser. The Encoding Fixer sidebar panel always uses the bundled card."
-    }
-  },
   "services": {
     "scan": {
       "name": "Scan for mojibake",
