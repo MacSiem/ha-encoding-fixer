@@ -43,6 +43,18 @@ class VersionTests(unittest.TestCase):
         for text in texts:
             self.assertNotRegex(text, r"Naprawach\b|→ Naprawy|Urządzenia i usługi")
 
+    def test_english_texts_use_the_menu_path_of_home_assistant(self) -> None:
+        # Repairs sits under System in Home Assistant's Settings.
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        current = changelog[: changelog.index("\n## ", changelog.index("## ") + 3)]
+        self.assertIn("cannot be verified, Settings → System → Repairs shows what happened", current)
+        texts = [current, (ROOT / "README.md").read_text(encoding="utf-8")] + [
+            (ROOT / path).read_text(encoding="utf-8")
+            for path in ("ha-encoding-fixer.js", "custom_components/ha_encoding_fixer/translations/en.json")
+        ]
+        for text in texts:
+            self.assertNotRegex(text, r"Settings\s*(→|\\u2192)\s*Repairs")
+
 
 if __name__ == "__main__":
     unittest.main()
