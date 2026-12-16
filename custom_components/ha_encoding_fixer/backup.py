@@ -39,6 +39,10 @@ EXCLUDED_PACKAGE_DIRS = {
 }
 
 
+class RollbackIncomplete(OSError):
+    """A failed restore whose own rollback could not be verified."""
+
+
 @dataclass(frozen=True)
 class BackupCopy:
     """A copied file inside one timestamped backup directory."""
@@ -621,7 +625,7 @@ def restore_backup(
             except Exception:
                 rollback_failed = True
         if rollback_failed:
-            raise OSError("restore failed and rollback was incomplete")
+            raise RollbackIncomplete("restore failed and rollback was incomplete")
         raise
 
     results = [

@@ -57,5 +57,11 @@
     "scan_failed": {
       "message": "Nie udało się bezpiecznie ukończyć skanowania. Sprawdź log Home Assistant i spróbuj ponownie."
     }
+  },
+  "issues": {
+    "rollback_failed": {
+      "title": "Encoding Fixer nie potwierdził automatycznego cofnięcia",
+      "description": "Naprawa, cofnięcie albo przywrócenie nie powiodło się, a Encoding Fixer nie potwierdził, że każdy plik i każda nazwa wróciły do poprzedniej wartości. Część plików konfiguracji lub nazw encji może być teraz zmieniona tylko częściowo.\n\nCo zrobić: otwórz Encoding Fixer, przejdź do sekcji Odzyskiwanie i przywróć kopię {backup_id} (kopię z datą wykonaną przed zmianą). Nazwy encji z tej kopii można przywrócić tylko przy zatrzymanym Home Assistant albo zmienić je ręcznie. Następnie uruchom ponownie Home Assistant. Szczegóły bez treści plików są w logu Home Assistant. Komunikat zniknie po udanym przywróceniu; możesz go też zignorować po sprawdzeniu konfiguracji."
+    }
   }
 }

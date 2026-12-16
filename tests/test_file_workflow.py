@@ -87,7 +87,7 @@ def _load_websocket_module():
     helpers.entity_registry = entity_registry
     issue_registry = types.ModuleType("homeassistant.helpers.issue_registry")
     issue_registry.issues = {}
-    issue_registry.IssueSeverity = types.SimpleNamespace(WARNING="warning")
+    issue_registry.IssueSeverity = types.SimpleNamespace(WARNING="warning", ERROR="error")
 
     def async_create_issue(_hass, domain, issue_id, **kwargs):
         issue_registry.issues[(domain, issue_id)] = kwargs

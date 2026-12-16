@@ -57,5 +57,11 @@
     "scan_failed": {
       "message": "The scan could not be completed safely. Check the Home Assistant log and try again."
     }
+  },
+  "issues": {
+    "rollback_failed": {
+      "title": "Encoding Fixer could not confirm an automatic rollback",
+      "description": "A fix, an undo or a restore failed, and Encoding Fixer could not confirm that every file and name went back to its previous value. Some configuration files or entity names may now be partly changed.\n\nWhat to do: open Encoding Fixer, go to Recovery and restore the backup {backup_id} (the dated copy taken before the change). Entity names in that backup can only be put back with Home Assistant stopped, or rename them by hand. Then restart Home Assistant. Details without file contents are in the Home Assistant log. This message disappears after a successful restore; you can also ignore it once you have checked your configuration."
+    }
   }
 }
