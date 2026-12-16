@@ -32,5 +32,17 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(set(re.findall(r"card\.js\?v=([0-9.]+)", readme)), {const})
 
 
+    def test_polish_texts_use_the_menu_names_of_polish_home_assistant(self) -> None:
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Ustawienia → Urządzenia oraz usługi → Encoding Fixer → encje.", readme)
+        self.assertIn("Wpis w Ustawienia → System → Problemy pojawia się", readme)
+        texts = [readme] + [
+            (ROOT / path).read_text(encoding="utf-8")
+            for path in ("ha-encoding-fixer.js", "custom_components/ha_encoding_fixer/translations/pl.json")
+        ]
+        for text in texts:
+            self.assertNotRegex(text, r"Naprawach\b|→ Naprawy|Urządzenia i usługi")
+
+
 if __name__ == "__main__":
     unittest.main()

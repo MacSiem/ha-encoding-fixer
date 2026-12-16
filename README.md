@@ -95,7 +95,7 @@ workflow remains loaded; a restart or unload clears that retry history.
   fixes remain separate administrator-only operations requiring review.
 
 **Dane diagnostyczne:** trzy encje są domyślnie wyłączone. Włącz je w
-Ustawienia → Urządzenia i usługi → Encoding Fixer → encje. Ostatni podgląd
+Ustawienia → Urządzenia oraz usługi → Encoding Fixer → encje. Ostatni podgląd
 pokazuje liczbę wyników i kompletność; `partial` oznacza tylko przebadaną część,
 więc również zero nie potwierdza poprawności całości. Ostatnia kopia pokazuje
 czas najnowszej kopii możliwej do przywrócenia; brak danych pozostaje nieznany.
@@ -443,7 +443,7 @@ datą dokładnie tego, co się zmienia. Przez 30 sekund po naprawie karta pokazu
 dokładnie poprzednie bajty plików i nazwy encji – wszystko albo nic. Jeśli plik
 lub nazwa zmieniły się po naprawie, nic nie jest cofane. Później pliki
 przywrócisz w sekcji Odzyskiwanie z tej samej kopii; nazwy encji zmień ręcznie.
-Wpis w Naprawach pojawia się tylko wtedy, gdy nie udało się potwierdzić
+Wpis w Ustawienia → System → Problemy pojawia się tylko wtedy, gdy nie udało się potwierdzić
 automatycznego cofnięcia – mówi, co się stało i co zrobić.
 
 ## Rolling back an integration update
