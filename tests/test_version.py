@@ -1,0 +1,36 @@
+"""One version everywhere: manifest, constants, both card copies and CHANGELOG."""
+
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+COMPONENT = ROOT / "custom_components/ha_encoding_fixer"
+
+
+class VersionTests(unittest.TestCase):
+    def test_version_is_consistent(self) -> None:
+        manifest = json.loads((COMPONENT / "manifest.json").read_text())["version"]
+        const = re.search(r'^VERSION = "([^"]+)"', (COMPONENT / "const.py").read_text(), re.M)[1]
+        self.assertEqual(manifest, const)
+        for card in (ROOT / "ha-encoding-fixer.js", COMPONENT / "www/ha-encoding-fixer-card.js"):
+            source = card.read_text(encoding="utf-8")
+            with self.subTest(card=card.name):
+                self.assertIn(f"ha-encoding-fixer v{const} ", source.split("\n", 1)[0])
+                self.assertIn(f"const VERSION = '{const}';", source)
+                self.assertLess(len(source.encode()), 450_000)
+        self.assertEqual(
+            (ROOT / "ha-encoding-fixer.js").read_bytes(),
+            (COMPONENT / "www/ha-encoding-fixer-card.js").read_bytes(),
+        )
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertRegex(changelog.split("\n## ", 2)[1], rf"^{re.escape(const)} ")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r"card\.js\?v=([0-9.]+)", readme)), {const})
+
+
+if __name__ == "__main__":
+    unittest.main()

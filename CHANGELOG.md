@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.4.1 (Unreleased)
+
+- Before a fix, the card says in words what will change: how many items of which kind, up to three examples "before → after" for entity names, and that a dated copy of exactly what changes is kept before anything is written. File lines are still not shown in the browser.
+- For 30 seconds after a fix the card shows **Undo**. It puts back exactly the previous files and entity names, all or nothing; one tap sends one request. If a fixed file or name was changed in the meantime, nothing is undone and the card tells you why. After 30 seconds, restore the files from the same dated copy under Recovery; entity names can then only be renamed by hand.
+- If an automatic rollback after a failed fix, undo or restore cannot be verified, Settings → Repairs shows what happened and what to do. It disappears after the next successful restore.
+- Household members who open the card see the check and fix buttons greyed out with the reason: only an administrator can check and fix encoding.
+- Clearer error messages when a file cannot be written and when Undo is no longer possible, each with what to do next.
+- Nothing to do when you update.
+
 ## 6.4.0 (2026-12-07)
 
 - The card on its own (a HACS Dashboard download without the integration) works again as far as it can safely: an administrator can check entity, device and area names, dashboard resources and the titles in storage dashboards for broken characters. The check uses only Home Assistant's read commands, uses the same detection rules as the integration and shows each fix as "before → after" with the count. It writes nothing: a repair with a backup and rollback needs the integration, and the card says so where the repair button would be.

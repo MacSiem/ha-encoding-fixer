@@ -32,7 +32,9 @@ Every write follows the same contract:
 
 1. Generate a short-lived preview tied to the current administrator.
 2. Return only opaque change IDs, logical target IDs and line numbers.
-   Raw YAML lines, file paths, entity IDs and entity names are not returned.
+   Raw YAML lines, file paths and entity IDs are not returned. Entity names
+   (which Home Assistant shows to every user anyway) are returned as
+   "before → after" so the confirmation can give examples.
 3. Re-check the exact source hash and selected change IDs.
 4. Validate the complete proposed write set before creating file backups.
 5. Back up every target before the first mutation.
@@ -167,7 +169,7 @@ copy the folder `custom_components/ha_encoding_fixer` to
 - **YAML-managed resources** are never edited. The integration adds the card as
   a frontend module only when your resources do not list a copy that can load.
   To list the integration's copy yourself, use
-  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.4.0` with `type: module`.
+  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.4.1` with `type: module`.
 - Removing or disabling the integration hands the card back to the Dashboard
   entry, if it is still installed.
 
@@ -232,7 +234,7 @@ kopie zapasowe wymagają integracji, patrz
 - **Zasoby zarządzane w YAML** nie są edytowane. Integracja dodaje kartę jako
   moduł frontendu tylko wtedy, gdy zasoby nie wskazują działającej kopii.
   Kopię integracji możesz wpisać sam:
-  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.4.0` z `type: module`.
+  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.4.1` z `type: module`.
 - Usunięcie lub wyłączenie integracji oddaje kartę wpisowi Dashboard, jeśli jest
   zainstalowany.
 
@@ -406,6 +408,43 @@ permissions and retention policy as the Home Assistant configuration itself.
 Encoding Fixer creates its backup root and operation directories with
 owner-only permissions (`0700`), but cannot replace correct host ownership,
 storage encryption or retention policy.
+
+## Confirmation, Undo and Repairs
+
+Before a fix, the card says in words what will change: how many items of which
+kind (for example "Automations: 2 lines, Entity registry: 2 names"), up to three
+examples "before → after" for entity names (file lines stay on the Home
+Assistant host), and that a dated copy of exactly what changes is kept before
+anything is written.
+
+For 30 seconds after a fix the card shows **Undo**. One tap sends one request;
+further taps are ignored. The integration puts back exactly the previous file
+bytes (the same bytes as in the dated copy, with the same file permissions)
+and the previous entity names, all or nothing. If a fixed file or name was
+changed in the meantime, nothing is undone and the card says so. Only the
+administrator who made the fix can undo it, and only the latest fix. A restart
+or reload of the integration ends the Undo window.
+
+After those 30 seconds, files come back with **Restore** under Recovery from the
+same dated copy (the 10 newest copies are kept). Entity names have no later
+live restore: rename them by hand, or use the registry copy with Home Assistant
+stopped.
+
+Encoding Fixer adds a Repairs entry only when you have to act: when an
+automatic rollback after a failed fix, undo or restore could not be verified.
+The entry says what happened and what to do (restore the named dated copy,
+then restart). It disappears after the next successful restore.
+
+**Cofnij i potwierdzenie:** przed naprawą karta opisuje słowami, co się zmieni
+(ile elementów i jakiego rodzaju, do trzech przykładów „przed → po” dla nazw
+encji; wiersze plików zostają na serwerze) i że przed zapisem powstaje kopia z
+datą dokładnie tego, co się zmienia. Przez 30 sekund po naprawie karta pokazuje
+**Cofnij**: jedno naciśnięcie to jedno żądanie, a integracja przywraca
+dokładnie poprzednie bajty plików i nazwy encji – wszystko albo nic. Jeśli plik
+lub nazwa zmieniły się po naprawie, nic nie jest cofane. Później pliki
+przywrócisz w sekcji Odzyskiwanie z tej samej kopii; nazwy encji zmień ręcznie.
+Wpis w Naprawach pojawia się tylko wtedy, gdy nie udało się potwierdzić
+automatycznego cofnięcia – mówi, co się stało i co zrobić.
 
 ## Rolling back an integration update
 
