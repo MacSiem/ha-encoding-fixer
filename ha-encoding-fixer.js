@@ -1,8 +1,8 @@
-/* HA Tools split — ha-encoding-fixer v6.4.0 (2026-12-07) — single-tool standalone repo */
+/* HA Tools split — ha-encoding-fixer v6.4.1 (2026-12-16) — single-tool standalone repo */
 (() => {
   'use strict';
 
-  const VERSION = '6.4.0';
+  const VERSION = '6.4.1';
   const TAG = 'ha-encoding-fixer';
   const API = 'ha_encoding_fixer';
   const _asText = (value) => value == null ? '' : String(value);
@@ -14,6 +14,11 @@
   // DEL and C1) become a visible \uXXXX mark. Data and comparisons keep the raw text.
   const _escVisible = (s) => _escBase(_asText(s)).replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g,
     (char) => `<span class="ctl">\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}</span>`);
+  // The same marks as plain text (for textContent and confirmation sentences).
+  const _visibleText = (s) => _asText(s).replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  // Undo is offered this long after a fix (the server keeps the copy a little longer).
+  const UNDO_MS = 30000;
   const SUPPORT_KEY = 'ha-encoding-fixer-support-dismissed';
   // Answers that mean no Encoding Fixer integration is running on the server.
   const ABSENT_CODES = new Set(['integration_unavailable', 'unknown_command']);
@@ -79,6 +84,10 @@
     apply_failed: 'The operation failed safely. Create a new preview before retrying.',
     restore_failed: 'The backup could not be restored safely.',
     request_failed: 'The request could not be completed safely.',
+    write_failed: 'A file could not be written, so everything was put back as it was. Check free disk space and file permissions, then create a new preview.',
+    undo_unavailable: 'Undo is no longer available: 30 seconds passed, it was already used, or Home Assistant restarted. The dated copy is under Recovery, where you can restore the files.',
+    undo_conflict: 'Nothing was undone: a fixed file or name was changed after the fix. Check it, then restore the dated copy under Recovery if you still want the previous files.',
+    undo_failed: 'Undo failed and nothing was changed. Restore the dated copy under Recovery instead.',
   });
 
   // ---------------------------------------------------------------------------
@@ -283,7 +292,6 @@
   "Restricted": "Dostęp ograniczony",
   "Administrator access required": "Wymagane uprawnienia administratora",
   "Encoding previews can inspect configuration metadata and fixes can write configuration files. This card does not use a reduced-permission fallback.": "Podgląd kodowania odczytuje metadane konfiguracji, a poprawki mogą zapisywać pliki konfiguracyjne. Ta karta wymaga uprawnień administratora.",
-  "I reviewed {count} selected findings for {targets}. Apply will revalidate source hashes and YAML, back up every target before any write, verify readback, and roll back the whole write set on failure.": "Sprawdziłem wybrane wyniki ({count}) dla: {targets}. Zastosowanie ponownie sprawdzi źródła i YAML, utworzy kopie wszystkich celów przed zapisem, zweryfikuje wynik i wycofa wszystkie zmiany w razie błędu.",
   "Home Assistant · local only": "Home Assistant · tylko lokalnie",
   "Preview, validate, back up and repair mojibake without exposing configuration contents to the browser.": "Przeglądaj, sprawdzaj i naprawiaj błędy kodowania z kopiami zapasowymi, bez udostępniania treści konfiguracji przeglądarce.",
   "Admin": "Administrator",
@@ -344,7 +352,25 @@
   "the scan action for automations, diagnostic sensors and an event": "akcję skanu dla automatyzacji, czujniki diagnostyczne i zdarzenie",
   "the sidebar panel": "panel boczny",
   "Further development and support continue in the integration; the card on its own gets fixes only.": "Dalszy rozwój i wsparcie są w integracji; sama karta dostaje tylko poprawki.",
-  "Close": "Zamknij"
+  "Close": "Zamknij",
+  "A file could not be written, so everything was put back as it was. Check free disk space and file permissions, then create a new preview.": "Nie udało się zapisać pliku, więc wszystko wróciło do poprzedniego stanu. Sprawdź wolne miejsce na dysku i uprawnienia plików, potem utwórz nowy podgląd.",
+  "Undo is no longer available: 30 seconds passed, it was already used, or Home Assistant restarted. The dated copy is under Recovery, where you can restore the files.": "Cofnięcie nie jest już dostępne: minęło 30 sekund, zostało już użyte albo Home Assistant uruchomił się ponownie. Kopia z datą jest w sekcji Odzyskiwanie, gdzie możesz przywrócić pliki.",
+  "Nothing was undone: a fixed file or name was changed after the fix. Check it, then restore the dated copy under Recovery if you still want the previous files.": "Niczego nie cofnięto: poprawiony plik lub nazwa zmieniły się po naprawie. Sprawdź je, a jeśli nadal chcesz poprzednie pliki, przywróć kopię z datą w sekcji Odzyskiwanie.",
+  "Undo failed and nothing was changed. Restore the dated copy under Recovery instead.": "Cofnięcie nie powiodło się i niczego nie zmieniono. Zamiast tego przywróć kopię z datą w sekcji Odzyskiwanie.",
+  "I reviewed {count} selected findings and want to fix them.": "Sprawdziłem wybrane wyniki ({count}) i chcę je naprawić.",
+  "This fix changes {count} items: {parts}.": "Ta naprawa zmieni elementy: {count} ({parts}).",
+  "{target}: {count} lines": "{target}: wiersze {count}",
+  "{target}: {count} names": "{target}: nazwy {count}",
+  "For example: {examples}.": "Na przykład: {examples}.",
+  "File lines are not shown here; they stay on the Home Assistant host.": "Wierszy plików tu nie widać; zostają na serwerze Home Assistant.",
+  "Before anything is written, a dated copy of exactly what changes is kept. For 30 seconds after the fix you can tap Undo; later you can restore the files from that copy under Recovery (the 10 newest copies are kept).": "Zanim cokolwiek zostanie zapisane, powstaje kopia z datą dokładnie tego, co się zmienia. Przez 30 sekund po naprawie możesz nacisnąć Cofnij; później możesz przywrócić pliki z tej kopii w sekcji Odzyskiwanie (zostaje 10 najnowszych kopii).",
+  "Entity names can be undone only within those 30 seconds; after that, rename them by hand.": "Nazwy encji można cofnąć tylko w ciągu tych 30 sekund; później zmień je ręcznie.",
+  "Undo ({seconds} s)": "Cofnij ({seconds} s)",
+  "Undoing…": "Cofanie…",
+  "Undone: {count} items are back exactly as before the fix.": "Cofnięto: elementy ({count}) są dokładnie takie jak przed naprawą.",
+  "Undone: {count} items are back exactly as before the fix. Reload {targets} to use the result.": "Cofnięto: elementy ({count}) są dokładnie takie jak przed naprawą. Przeładuj: {targets}, aby użyć wyniku.",
+  "Undone: {count} items are back exactly as before the fix. Restart Home Assistant to use the result.": "Cofnięto: elementy ({count}) są dokładnie takie jak przed naprawą. Uruchom ponownie Home Assistant, aby użyć wyniku.",
+  "Only an administrator can check and fix encoding. Ask an administrator of this Home Assistant.": "Tylko administrator może sprawdzać i naprawiać kodowanie. Poproś administratora tego Home Assistant."
 });
 
   class HAEncodingFixer extends HTMLElement {
@@ -373,6 +399,7 @@
       this._restoreConfirmed = false;
       this._notice = null;
       this._reloadDomains = [];
+      this._undo = null;
       this._narrow = false;
       this._integration = true;
       this._serverAbsent = false;
@@ -431,6 +458,7 @@
         this._restoreConfirmed = false;
         this._notice = null;
         this._reloadDomains = [];
+        this._clearUndo();
         this._serverAbsent = false;
         this._local = null;
       }
@@ -498,6 +526,7 @@
         if (action === 'list-backups') void this._loadBackups();
         if (action === 'restore') void this._restore();
         if (action === 'reload') void this._reload();
+        if (action === 'undo') void this._undoFix();
         if (action === 'toggle-menu') this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true }));
         if (action === 'select-all') {
           this._selectedChanges = new Set((this._previewState?.findings || []).map((item) => item.change_id));
@@ -701,13 +730,15 @@
       this._busy = true;
       this._notice = null;
       this._reloadDomains = [];
+      this._clearUndo();
       this._render();
       const epoch = this._epoch;
+      const applyOperationId = this._operationId();
       try {
         const response = await this._call('apply', {
           preview_id: this._previewState.preview_id,
           change_ids: [...this._selectedChanges],
-          operation_id: this._operationId(),
+          operation_id: applyOperationId,
         }, epoch);
         if (response?.status !== 'success' || !Number.isInteger(response.changed) || response.changed < 0) throw { code: 'request_failed' };
         this._clearPreview(false);
@@ -717,6 +748,7 @@
           : this._reloadDomains.length
             ? 'Applied and verified targets: {count}. Backup: {backup}. Reload {targets} to use the result.'
             : 'Applied and verified targets: {count}. Backup: {backup}.', values: { count: response.changed, backup: _asText(response.backup_id), targets: this._reloadTargets() } };
+        if (Number.isInteger(response.undo_seconds) && response.undo_seconds > 0) this._startUndo(applyOperationId);
         await this._loadBackups(epoch);
       } catch (error) {
         if (this._errorCode(error) !== 'request_cancelled') this._showError(error);
@@ -756,6 +788,64 @@
         if (this._errorCode(error) !== 'request_cancelled') this._showError(error);
       } finally {
         if (epoch === this._epoch) {
+          this._busy = false;
+          this._render();
+        }
+      }
+    }
+
+    // ---- Undo: one tap = one request, for UNDO_MS after a fix --------------
+    _startUndo(applyOperationId) {
+      this._clearUndo();
+      // The undo request's own ID is fixed now, so a repeated tap or a retry
+      // can never become a second, different request.
+      this._undo = { applyOperationId, operationId: this._operationId(), deadline: _clock() + UNDO_MS, sending: false };
+      this._undoTimer = setInterval(() => this._tickUndo(), 1000);
+    }
+
+    _clearUndo() {
+      if (this._undoTimer) clearInterval(this._undoTimer);
+      this._undoTimer = null;
+      this._undo = null;
+    }
+
+    _undoSeconds() {
+      return this._undo ? Math.max(0, Math.ceil((this._undo.deadline - _clock()) / 1000)) : 0;
+    }
+
+    _tickUndo() {
+      if (!this._undo || this._undo.sending) return;
+      if (this._undoSeconds() <= 0) { this._clearUndo(); this._render(); return; }
+      const button = this.shadowRoot?.querySelector('[data-action="undo"]');
+      if (!button) return;
+      button.textContent = this._t('Undo ({seconds} s)', { seconds: this._undoSeconds() });
+      this._renderedHtml = null;
+    }
+
+    async _undoFix() {
+      const undo = this._undo;
+      if (!undo || undo.sending || this._busy || !this._isAdmin()) return;
+      if (this._undoSeconds() <= 0) { this._clearUndo(); this._render(); return; }
+      undo.sending = true;
+      this._busy = true;
+      this._notice = null;
+      this._reloadDomains = [];
+      this._render();
+      const epoch = this._epoch;
+      try {
+        const response = await this._call('undo', { apply_operation_id: undo.applyOperationId, operation_id: undo.operationId }, epoch);
+        if (response?.status !== 'success' || !Number.isInteger(response.undone) || response.undone < 0) throw { code: 'request_failed' };
+        this._reloadDomains = this._reloadAdvice(response);
+        this._notice = { kind: 'success', message: this._reloadDomains.length
+          ? 'Undone: {count} items are back exactly as before the fix. Reload {targets} to use the result.'
+          : response.restart_recommended
+            ? 'Undone: {count} items are back exactly as before the fix. Restart Home Assistant to use the result.'
+            : 'Undone: {count} items are back exactly as before the fix.', values: { count: response.undone, targets: this._reloadTargets() } };
+      } catch (error) {
+        if (this._errorCode(error) !== 'request_cancelled') this._showError(error);
+      } finally {
+        if (epoch === this._epoch) {
+          if (this._undo === undo) this._clearUndo();
           this._busy = false;
           this._render();
         }
@@ -1039,8 +1129,30 @@
     }
 
     _confirmText() {
-      const targets = [...this._selectedTargets].map((id) => this._t(LABELS[id] || id)).join(', ');
-      return this._t('I reviewed {count} selected findings for {targets}. Apply will revalidate source hashes and YAML, back up every target before any write, verify readback, and roll back the whole write set on failure.', { count: this._selectedChanges.size, targets });
+      return this._t('I reviewed {count} selected findings and want to fix them.', { count: this._selectedChanges.size });
+    }
+
+    // The effect of the selected fix in words: how many items of which kind,
+    // examples "before → after" (entity names only; file lines stay on the
+    // server), and that a copy is kept and Undo is offered.
+    _effectLines() {
+      const selected = (this._previewState?.findings || []).filter((item) => this._selectedChanges.has(item.change_id));
+      if (!selected.length) return [];
+      const counts = new Map();
+      selected.forEach((item) => counts.set(item.target_id, (counts.get(item.target_id) || 0) + 1));
+      const parts = [...counts].map(([id, count]) => this._t(id === 'entity_registry' ? '{target}: {count} names' : '{target}: {count} lines', { target: this._t(LABELS[id] || id), count })).join(', ');
+      const lines = [this._t('This fix changes {count} items: {parts}.', { count: selected.length, parts })];
+      const examples = selected.filter((item) => typeof item.before === 'string' && typeof item.after === 'string').slice(0, 3)
+        .map((item) => `"${_visibleText(item.before)}" → "${_visibleText(item.after)}"`);
+      if (examples.length) lines.push(this._t('For example: {examples}.', { examples: examples.join('; ') }));
+      if (selected.some((item) => item.target_id !== 'entity_registry')) lines.push(this._t('File lines are not shown here; they stay on the Home Assistant host.'));
+      lines.push(this._t('Before anything is written, a dated copy of exactly what changes is kept. For 30 seconds after the fix you can tap Undo; later you can restore the files from that copy under Recovery (the 10 newest copies are kept).'));
+      if (counts.has('entity_registry')) lines.push(this._t('Entity names can be undone only within those 30 seconds; after that, rename them by hand.'));
+      return lines;
+    }
+
+    _effectMarkup() {
+      return this._effectLines().map((line) => `<p>${_esc(line)}</p>`).join('');
     }
 
     _applyLabel() {
@@ -1057,6 +1169,8 @@
       findings.querySelectorAll('input[data-change]').forEach((input) => {
         input.checked = this._selectedChanges.has(input.dataset.change);
       });
+      const effect = root.querySelector('[data-effect-summary]');
+      if (effect) effect.innerHTML = this._effectMarkup();
       const confirm = root.querySelector('input[data-confirm]');
       if (confirm) {
         confirm.checked = this._confirmed;
@@ -1089,7 +1203,7 @@
       if (!this._isAdmin()) {
         this._renderedHtml = null;
         this._renderedPreviewId = null;
-        this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><div class="permission"><span class="lock">${t('Restricted')}</span><h2>${t('Administrator access required')}</h2><p>${t('Encoding previews can inspect configuration metadata and fixes can write configuration files. This card does not use a reduced-permission fallback.')}</p></div></ha-card>`;
+        this.shadowRoot.innerHTML = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><div class="permission"><span class="lock">${t('Restricted')}</span><h2>${t('Administrator access required')}</h2><p>${t('Encoding previews can inspect configuration metadata and fixes can write configuration files. This card does not use a reduced-permission fallback.')}</p><div class="locked-actions" data-locked-actions><button class="primary" type="button" disabled aria-describedby="locked-reason">${t('Create preview')}</button><button class="primary" type="button" disabled aria-describedby="locked-reason">${t('Apply selected fixes: {count}', { count: 0 })}</button><p id="locked-reason" class="locked-reason">${t('Only an administrator can check and fix encoding. Ask an administrator of this Home Assistant.')}</p></div></div></ha-card>`;
         return;
       }
       if (!this._integration || this._serverAbsent) {
@@ -1107,9 +1221,11 @@
       const nav = activeTab ? `<nav class="sections" aria-label="${t('Sections')}">${tabs.map((id, i) => `<button type="button" data-action="section" data-section="${id}" aria-pressed="${activeTab === id}">${t(['Choose allowlisted targets', 'Review redacted findings', 'Recovery'][i])}</button>`).join('')}</nav>` : '';
       const selectedCount = this._selectedChanges.size;
       const reload = this._reloadDomains.length ? `<button class="secondary reload" data-action="reload" type="button" ${this._busy ? 'disabled' : ''}>${t('Reload {targets}', { targets: this._reloadTargets() })}</button>` : '';
+      const undo = this._undo ? `<button class="secondary undo" data-action="undo" type="button" ${this._busy ? 'disabled' : ''}>${t(this._undo.sending ? 'Undoing…' : 'Undo ({seconds} s)', { seconds: this._undoSeconds() })}</button>` : '';
       const notice = this._notice ? `<div class="notice ${_esc(this._notice.kind)}" role="status">${_esc(this._t(this._notice.message, this._notice.values))}</div>` : '';
       const preview = this._previewState;
       const confirmation = preview && (preview.findings || []).length ? `
+        <div class="effect" data-effect-summary>${this._effectMarkup()}</div>
         <label class="confirm important"><input type="checkbox" data-confirm ${this._confirmed ? 'checked' : ''}><span>${_esc(this._confirmText())}</span></label>` : '';
       const html = `
         <style>${this._styles()}</style>
@@ -1117,7 +1233,7 @@
         <ha-card>
           <header><div><span class="eyebrow">${t('Home Assistant · local only')}</span><h1>Encoding Fixer</h1><p>${t('Preview, validate, back up and repair mojibake without exposing configuration contents to the browser.')}</p></div><span class="shield">${t('Admin')}</span></header>
           ${notice}
-          ${reload ? `<div class="reload-bar">${reload}</div>` : ''}
+          ${undo || reload ? `<div class="reload-bar">${undo}${reload}</div>` : ''}
           ${nav}
           <section class="panel" data-section-panel="targets" ${activeTab && activeTab !== 'targets' ? 'hidden' : ''}>
             <div class="section-title"><div><span class="eyebrow">${t('Step 1')}</span><h2>${t('Choose allowlisted targets')}</h2></div><span class="status-dot">${t('Read-only preview')}</span></div>
@@ -1200,7 +1316,12 @@
       .confirm { margin:18px 0; cursor:pointer; color:var(--secondary-text-color); line-height:1.65; font-size:13.5px; }
       .confirm.important { border-color:color-mix(in srgb, var(--warning-color, #ed8b00) 45%, var(--divider-color)); background:color-mix(in srgb, var(--warning-color, #ed8b00) 8%, transparent); }
       .notice { margin:18px; padding:15px 17px; border-radius:10px; line-height:1.65; font-size:13.5px; border:1px solid transparent; overflow-wrap:break-word; }
-      .reload-bar { margin:0 18px 18px; }
+      .reload-bar { margin:0 18px 18px; display:flex; flex-wrap:wrap; gap:10px; }
+      .effect { margin:18px 0 0; padding:12px 16px; border:1px solid var(--divider-color); border-radius:12px; font-size:13.5px; line-height:1.6; color:var(--primary-text-color); overflow-wrap:anywhere; }
+      .effect p { margin:4px 0; }
+      .locked-actions { display:flex; flex-direction:column; gap:10px; margin-top:18px; }
+      .locked-actions button[disabled] { opacity:.5; cursor:not-allowed; }
+      .locked-reason { margin:0; font-size:13.5px; color:var(--secondary-text-color); }
       .notice.error { color:var(--error-color, #b3261e); background:color-mix(in srgb, var(--error-color, #b3261e) 9%, transparent); border-color:color-mix(in srgb, var(--error-color, #b3261e) 25%, transparent); }
       .notice.success { color:var(--primary-text-color, #000); background:var(--card-background-color, #fff); border-color:var(--success-color, #16855b); }
       .notice.warning { margin:0 0 12px; color:var(--primary-text-color); background:color-mix(in srgb, var(--warning-color, #ed8b00) 9%, transparent); border-color:var(--warning-color, #ed8b00); border-left-width:4px; }
