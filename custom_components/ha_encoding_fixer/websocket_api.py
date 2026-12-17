@@ -21,6 +21,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 
 from . import backup, scanner, workflow
 from .const import (
@@ -38,6 +39,13 @@ PREVIEW_TTL_SECONDS = 15 * 60
 MAX_PREVIEWS = 32
 MAX_OPERATIONS = 256
 MAX_CHANGES = 2_000
+# The card offers Undo for UNDO_SECONDS after a fix. The server keeps the exact
+# previous values a little longer so a tap at the last second still arrives.
+UNDO_SECONDS = 30
+UNDO_GRACE_SECONDS = 15
+# Repairs entry raised only when an automatic rollback could not be verified:
+# then the administrator has to act (restore the dated backup).
+ISSUE_ROLLBACK_FAILED = "rollback_failed"
 ENTITY_TARGET_ID = "entity_registry"
 ALL_TARGET_IDS = (*scanner.DEFAULT_TARGET_IDS, ENTITY_TARGET_ID)
 # Targets whose changes Home Assistant can apply with a reload service.
@@ -61,6 +69,30 @@ def _activation_advice(file_target_ids: list[str]) -> dict[str, Any]:
             "reload_domains": sorted(RELOADABLE_TARGETS[item] for item in targets),
         }
     return {"restart_recommended": bool(targets), "reload_domains": []}
+
+
+def _report_rollback_failed(hass: HomeAssistant, backup_id: str | None) -> None:
+    """Tell the administrator in Repairs that data may be half-changed."""
+    try:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            ISSUE_ROLLBACK_FAILED,
+            is_fixable=False,
+            is_persistent=True,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key=ISSUE_ROLLBACK_FAILED,
+            translation_placeholders={"backup_id": backup_id or "-"},
+        )
+    except Exception:  # noqa: BLE001 - reporting must not hide the real error
+        _LOGGER.warning("Encoding Fixer could not create the Repairs entry")
+
+
+def _clear_rollback_failed(hass: HomeAssistant) -> None:
+    try:
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_ROLLBACK_FAILED)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _requires_active(method):
@@ -95,6 +127,28 @@ def _read_session(method):
     return wrapped
 
 
+def _prepare_undo_plans(hass: HomeAssistant, plans: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the inverted file plans of one fix; runs in the executor.
+
+    Each file must still hold exactly the bytes the fix wrote, otherwise
+    ``undo_conflict`` is raised before anything is written.
+    """
+    inverted_plans = [
+        {
+            **plan,
+            "original": plan["updated"],
+            "updated": plan["original"],
+            "updated_hash": hashlib.sha256(plan["original"]).hexdigest(),
+        }
+        for plan in plans
+    ]
+    for plan in inverted_plans:
+        current = backup.read_config_file(hass, plan["relative_path"])
+        if current != (plan["original"], plan["mode"]):
+            raise workflow.WorkflowError("undo_conflict")
+    return inverted_plans
+
+
 class EncodingFixerWorkflow:
     """Own previews and exactly-once operations for one HA runtime."""
 
@@ -104,6 +158,8 @@ class EncodingFixerWorkflow:
         self._lock = asyncio.Lock()
         self._previews: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._operations: OrderedDict[tuple[str, str], dict[str, Any]] = OrderedDict()
+        # owner -> exact previous values of that owner's latest fix (Undo).
+        self._undo: dict[str, dict[str, Any]] = {}
         self._closed = False
         self._active_operations = 0
         self._drained = asyncio.Event()
@@ -139,6 +195,7 @@ class EncodingFixerWorkflow:
                     continue
         self._previews.clear()
         self._operations.clear()
+        self._undo.clear()
         if cancellation is not None:
             raise cancellation
 
@@ -269,6 +326,11 @@ class EncodingFixerWorkflow:
                     "target_id": ENTITY_TARGET_ID,
                     "entity_ref": entity_ref,
                     "kind": "mojibake",
+                    # Names are shown in Home Assistant to every user anyway;
+                    # the confirmation uses them as "before → after" examples.
+                    # File lines stay redacted (they may hold secrets).
+                    "before": entry.name,
+                    "after": detected["fixed"],
                 }
             )
         return internal, public
@@ -540,6 +602,7 @@ class EncodingFixerWorkflow:
             replay = self._replay_operation(owner, operation_id, fingerprint)
             if replay is not None:
                 return replay
+            backup_id: str | None = None
             try:
                 self._clean_previews()
                 preview = self._previews.get(preview_id)
@@ -634,6 +697,16 @@ class EncodingFixerWorkflow:
                     for item in applied_entities
                 ]
                 self._previews.pop(preview_id, None)
+                # Exactly what this fix changed, for Undo: the verified
+                # original bytes (identical to the backup copy) and names.
+                self._undo[owner] = {
+                    "apply_operation_id": operation_id,
+                    "expires_monotonic": time.monotonic()
+                    + UNDO_SECONDS
+                    + UNDO_GRACE_SECONDS,
+                    "plans": plans,
+                    "entities": list(applied_entities),
+                }
                 result = {
                     "status": "success",
                     "operation_id": operation_id,
@@ -641,6 +714,7 @@ class EncodingFixerWorkflow:
                     "changed": len(file_results) + len(entity_results),
                     "failed": 0,
                     "results": [*file_results, *entity_results],
+                    "undo_seconds": UNDO_SECONDS,
                     **_activation_advice(
                         [str(item["target_id"]) for item in file_results]
                     ),
@@ -660,6 +734,8 @@ class EncodingFixerWorkflow:
                     fingerprint,
                     error=err.code,
                 )
+                if err.code == "rollback_failed":
+                    _report_rollback_failed(self.hass, backup_id)
                 raise
             except Exception as err:  # noqa: BLE001
                 self._remember_operation(
@@ -669,6 +745,102 @@ class EncodingFixerWorkflow:
                     error="apply_failed",
                 )
                 raise workflow.WorkflowError("apply_failed") from err
+
+    async def _async_undo_writes(self, record: dict[str, Any]) -> list[str]:
+        """Put back exactly the previous values of one fix, all or nothing.
+
+        Each file must still hold exactly the bytes the fix wrote and each
+        name exactly the fixed name; otherwise nothing is changed.
+        """
+        # Hashing and reading whole files is blocking work: off the event loop.
+        # Everything is checked before the first write, so a conflict changes nothing.
+        inverted_plans = await self.hass.async_add_executor_job(
+            _prepare_undo_plans, self.hass, record["plans"]
+        )
+        inverted_entities = [
+            {**item, "before": item["after"], "after": item["before"]}
+            for item in record["entities"]
+        ]
+        try:
+            applied_entities = await self._async_apply_entities(inverted_entities)
+        except workflow.WorkflowError as err:
+            if err.code == "stale_preview":
+                raise workflow.WorkflowError("undo_conflict") from err
+            raise
+        try:
+            await self.hass.async_add_executor_job(
+                workflow.commit_file_transaction, self.hass, inverted_plans
+            )
+        except Exception as err:  # noqa: BLE001
+            if not await self._async_rollback_entities(applied_entities):
+                raise workflow.WorkflowError("rollback_failed") from err
+            if isinstance(err, workflow.WorkflowError) and err.code == "stale_preview":
+                raise workflow.WorkflowError("undo_conflict") from err
+            raise
+        return [_file_target_id(plan["relative_path"]) for plan in inverted_plans]
+
+    @_requires_active
+    async def async_undo(
+        self,
+        connection: websocket_api.ActiveConnection,
+        apply_operation_id: str,
+        operation_id: str,
+    ) -> dict[str, Any]:
+        """Undo the caller's latest fix within UNDO_SECONDS, exactly once."""
+        owner = self._owner(connection)
+        fingerprint = self._fingerprint(
+            "undo", {"apply_operation_id": apply_operation_id}
+        )
+        async with self._lock:
+            replay = self._replay_operation(owner, operation_id, fingerprint)
+            if replay is not None:
+                return replay
+            record = self._undo.get(owner)
+            if record is not None and record["expires_monotonic"] <= time.monotonic():
+                self._undo.pop(owner, None)
+                record = None
+            if record is None or record["apply_operation_id"] != apply_operation_id:
+                self._remember_operation(
+                    owner, operation_id, fingerprint, error="undo_unavailable"
+                )
+                raise workflow.WorkflowError("undo_unavailable")
+            # One undo per fix, whatever its outcome.
+            self._undo.pop(owner, None)
+            task = asyncio.ensure_future(self._async_undo_writes(record))
+            cancellation = None
+            # A thread cannot be stopped mid-write: cancellation waits for the
+            # undo (and its own rollback) to finish before it propagates.
+            while not task.done():
+                try:
+                    await asyncio.shield(task)
+                except asyncio.CancelledError as err:
+                    cancellation = err
+                except Exception:  # noqa: BLE001 - read from the task below
+                    break
+            try:
+                file_target_ids = task.result()
+            except Exception as err:  # noqa: BLE001
+                code = (
+                    err.code
+                    if isinstance(err, workflow.WorkflowError)
+                    else "undo_failed"
+                )
+                self._remember_operation(owner, operation_id, fingerprint, error=code)
+                if code == "rollback_failed":
+                    _report_rollback_failed(self.hass, None)
+                if cancellation is not None:
+                    raise cancellation from err
+                raise workflow.WorkflowError(code) from err
+            result = {
+                "status": "success",
+                "operation_id": operation_id,
+                "undone": len(record["plans"]) + len(record["entities"]),
+                **_activation_advice(file_target_ids),
+            }
+            self._remember_operation(owner, operation_id, fingerprint, result=result)
+            if cancellation is not None:
+                raise cancellation
+            return result
 
     @_requires_active
     @_read_session
@@ -732,15 +904,20 @@ class EncodingFixerWorkflow:
                 await self._async_prune_backups(
                     backup_id, restored["rollback_backup_id"]
                 )
+                _clear_rollback_failed(self.hass)
                 if cancellation is not None:
                     raise cancellation
                 return result
             except Exception as err:  # noqa: BLE001
-                code = (
-                    err.code
-                    if isinstance(err, workflow.WorkflowError)
-                    else "restore_failed"
-                )
+                if isinstance(err, backup.RollbackIncomplete):
+                    code = "rollback_failed"
+                    _report_rollback_failed(self.hass, backup_id)
+                else:
+                    code = (
+                        err.code
+                        if isinstance(err, workflow.WorkflowError)
+                        else "restore_failed"
+                    )
                 self._remember_operation(
                     owner,
                     operation_id,
@@ -824,6 +1001,27 @@ async def _ws_apply(hass, connection, msg) -> None:
         _send_error(connection, msg["id"], err)
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/undo",
+        vol.Required("apply_operation_id"): vol.All(str, vol.Length(min=16, max=128)),
+        vol.Required("operation_id"): vol.All(str, vol.Length(min=16, max=128)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_undo(hass, connection, msg) -> None:
+    try:
+        result = await _service(hass).async_undo(
+            connection,
+            msg["apply_operation_id"],
+            msg["operation_id"],
+        )
+        connection.send_result(msg["id"], result)
+    except Exception as err:  # noqa: BLE001
+        _send_error(connection, msg["id"], err)
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/list_backups"})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -867,6 +1065,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         _ws_targets,
         _ws_preview,
         _ws_apply,
+        _ws_undo,
         _ws_list_backups,
         _ws_restore,
     ):
