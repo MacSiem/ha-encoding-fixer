@@ -7,6 +7,7 @@
 - If an automatic rollback after a failed fix, undo or restore cannot be verified, Settings → System → Repairs shows what happened and what to do. It disappears after the next successful restore.
 - Household members who open the card see the check and fix buttons greyed out with the reason: only an administrator can check and fix encoding.
 - Clearer error messages when a file cannot be written and when Undo is no longer possible, each with what to do next.
+- Undo checks the fixed files in the background, so Home Assistant stays responsive while large files are undone.
 - Nothing to do when you update.
 
 ## 6.4.0 (2026-12-07)

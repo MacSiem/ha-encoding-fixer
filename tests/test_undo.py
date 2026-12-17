@@ -220,6 +220,46 @@ class UndoTests(unittest.TestCase):
         self.assertEqual((self.root / "automations.yaml").read_bytes(), BROKEN.encode())
         self.assertEqual(self.hass.registry.async_get("light.demo").name, "Å»arÃ³wka")
 
+    def test_undo_hashes_and_reads_files_only_in_the_executor(self) -> None:
+        self._fix()
+        ws = self.ws
+        hass = self.hass
+        state = {"executor": False}
+        calls: list[tuple[str, bool]] = []
+        plain_executor = type(hass).async_add_executor_job
+        real_sha256 = ws.hashlib.sha256
+        real_read = ws.backup.read_config_file
+
+        async def tracked_executor(function, *args):
+            state["executor"] = True
+            try:
+                return await plain_executor(hass, function, *args)
+            finally:
+                state["executor"] = False
+
+        file_bytes = {BROKEN.encode(), FIXED.encode()}
+
+        def sha256(data=b""):
+            # Only whole-file hashes; small request fingerprints stay on the loop.
+            if bytes(data) in file_bytes:
+                calls.append(("sha256", state["executor"]))
+            return real_sha256(data)
+
+        def read_config_file(*args):
+            calls.append(("read", state["executor"]))
+            return real_read(*args)
+
+        hass.async_add_executor_job = tracked_executor
+        with mock.patch.object(ws.hashlib, "sha256", sha256), mock.patch.object(
+            ws.backup, "read_config_file", read_config_file
+        ):
+            result = self._undo("operation-apply-000001", "operation-undo-0000001")
+        self.assertEqual(result["undone"], 2)
+        self.assertIn(("sha256", True), calls)
+        self.assertIn(("read", True), calls)
+        self.assertEqual([call for call in calls if not call[1]], [])
+        self.assertEqual((self.root / "automations.yaml").read_bytes(), BROKEN.encode())
+
     def test_close_forgets_undo(self) -> None:
         self._fix()
         asyncio.run(self.service.async_close())

@@ -127,6 +127,28 @@ def _read_session(method):
     return wrapped
 
 
+def _prepare_undo_plans(hass: HomeAssistant, plans: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the inverted file plans of one fix; runs in the executor.
+
+    Each file must still hold exactly the bytes the fix wrote, otherwise
+    ``undo_conflict`` is raised before anything is written.
+    """
+    inverted_plans = [
+        {
+            **plan,
+            "original": plan["updated"],
+            "updated": plan["original"],
+            "updated_hash": hashlib.sha256(plan["original"]).hexdigest(),
+        }
+        for plan in plans
+    ]
+    for plan in inverted_plans:
+        current = backup.read_config_file(hass, plan["relative_path"])
+        if current != (plan["original"], plan["mode"]):
+            raise workflow.WorkflowError("undo_conflict")
+    return inverted_plans
+
+
 class EncodingFixerWorkflow:
     """Own previews and exactly-once operations for one HA runtime."""
 
@@ -730,26 +752,15 @@ class EncodingFixerWorkflow:
         Each file must still hold exactly the bytes the fix wrote and each
         name exactly the fixed name; otherwise nothing is changed.
         """
-        inverted_plans = [
-            {
-                **plan,
-                "original": plan["updated"],
-                "updated": plan["original"],
-                "updated_hash": hashlib.sha256(plan["original"]).hexdigest(),
-            }
-            for plan in record["plans"]
-        ]
+        # Hashing and reading whole files is blocking work: off the event loop.
+        # Everything is checked before the first write, so a conflict changes nothing.
+        inverted_plans = await self.hass.async_add_executor_job(
+            _prepare_undo_plans, self.hass, record["plans"]
+        )
         inverted_entities = [
             {**item, "before": item["after"], "after": item["before"]}
             for item in record["entities"]
         ]
-        # Check everything before the first write, so a conflict changes nothing.
-        for plan in inverted_plans:
-            current = await self.hass.async_add_executor_job(
-                backup.read_config_file, self.hass, plan["relative_path"]
-            )
-            if current != (plan["original"], plan["mode"]):
-                raise workflow.WorkflowError("undo_conflict")
         try:
             applied_entities = await self._async_apply_entities(inverted_entities)
         except workflow.WorkflowError as err:
