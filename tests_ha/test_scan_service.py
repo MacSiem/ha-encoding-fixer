@@ -126,3 +126,30 @@ async def test_service_removed_on_unload_and_translated(hass: HomeAssistant) -> 
         assert f"component.{DOMAIN}.entity.binary_sensor.mojibake_found.name" in entity
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert not hass.services.has_service(DOMAIN, "scan")
+
+
+async def test_scan_service_refuses_inactive_and_unknown_users_but_allows_automations(
+    hass: HomeAssistant, hass_admin_user
+) -> None:
+    """Same boundary as Config Auditor 6.2.6: no user = automation, anyone else must be an active admin."""
+    from homeassistant.exceptions import UnknownUser
+
+    await hass.async_add_executor_job(_write, hass, "automations.yaml", "- alias: WÅ‚Ä…cznik\n")
+    await _setup(hass)
+    # An automation or script carries no user and may scan; the answer holds no file text.
+    response = await hass.services.async_call(
+        DOMAIN, "scan", {"targets": ["automations"]}, blocking=True, return_response=True
+    )
+    assert response["total_findings"] == 1
+    assert "WÅ" not in str(response)
+    await hass.auth.async_update_user(hass_admin_user, is_active=False)
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN, "scan", {}, blocking=True, return_response=True,
+            context=Context(user_id=hass_admin_user.id),
+        )
+    with pytest.raises(UnknownUser):
+        await hass.services.async_call(
+            DOMAIN, "scan", {}, blocking=True, return_response=True,
+            context=Context(user_id="0" * 32),
+        )
