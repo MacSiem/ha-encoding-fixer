@@ -131,6 +131,21 @@ integration that administrators see:
 Invisible control characters in the broken text are shown as `\u0081` marks.
 All names are synthetic. See [capture provenance](docs/screenshots/README.md).
 
+## Usage
+
+1. **Add the card or open the panel.** Open **Encoding Fixer** in the sidebar as
+   an administrator, or add the card to a dashboard (Edit dashboard → Add card →
+   **Encoding Fixer**; YAML: `type: custom:ha-encoding-fixer`). Household
+   (non-admin) users see only a notice.
+2. **Scan.** Choose the allowlisted targets (configuration, automations,
+   scripts, scenes, packages, entity registry) and press **Create preview**.
+3. **Preview.** Review the redacted findings and select the changes to repair.
+   Nothing is written at this stage.
+4. **Repair.** Tick the confirmation and press **Repair selected**. A backup of
+   every target is made first, the result is validated and then applied.
+5. **Undo.** Open **Recovery**, pick the backup and press **Undo** (restore) to
+   return the files and entity names to their state before the repair.
+
 ## Installation
 
 Requires Home Assistant 2025.2 or newer.

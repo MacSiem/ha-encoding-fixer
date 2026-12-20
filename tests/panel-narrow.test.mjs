@@ -47,3 +47,19 @@ test('dashboard card never renders the panel menu button', () => {
     assert.equal(card.shadowRoot.querySelector('[data-action="toggle-menu"]'), null);
   } finally { dom.window.close(); }
 });
+
+test('half-width card keeps whole words: narrow container rules and full-text titles', async () => {
+  const dom = load();
+  try {
+    const source = readFileSync(new URL('../ha-encoding-fixer.js', import.meta.url), 'utf8');
+    assert.match(source, /@container family-encoding \(width < 300px\)/);
+    assert.match(source, /\.target \{ flex-direction:column/);
+    const card = dom.window.document.createElement('ha-encoding-fixer');
+    card.hass = { ...hass('pl'), callWS: async () => ({ targets: [{ target_id: 'automations', available: true }] }) };
+    dom.window.document.body.append(card);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const strong = card.shadowRoot.querySelector('.target strong');
+    assert.ok(strong, 'target label rendered');
+    assert.equal(strong.getAttribute('title'), strong.textContent);
+  } finally { dom.window.close(); }
+});

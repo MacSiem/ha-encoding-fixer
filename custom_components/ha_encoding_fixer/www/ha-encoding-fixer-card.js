@@ -1080,7 +1080,7 @@
       const renderTarget = item => `
         <label class="target ${item.available ? '' : 'disabled'}">
           <input type="checkbox" data-target="${_esc(item.target_id)}" ${this._selectedTargets.has(item.target_id) ? 'checked' : ''} ${!item.available || this._busy ? 'disabled' : ''}>
-          <span><strong>${t(LABELS[item.target_id])}</strong><small>${t(item.available ? 'Available' : 'Not configured')}</small></span>
+          <span><strong title="${t(LABELS[item.target_id])}">${t(LABELS[item.target_id])}</strong><small title="${t(item.available ? 'Available' : 'Not configured')}">${t(item.available ? 'Available' : 'Not configured')}</small></span>
         </label>`;
       const available = this._targets.filter(item => item.available);
       const unavailable = this._targets.filter(item => !item.available);
@@ -1372,6 +1372,22 @@
         .verified { grid-column:2;justify-self:start; }
         .panel { margin:12px;padding:18px 16px; }
         .findings { max-height:60vh; }
+      }
+      /* Half-width dashboard card (grid columns 6 on a phone): whole words only, ellipsis + title as fallback. */
+      @container family-encoding (width < 300px) {
+        header { padding:14px 10px; } h1 { font-size:22px; } h2 { font-size:16px; }
+        header p { line-height:1.5; }
+        .panel { margin:6px; padding:10px; }
+        .sections { margin:8px 6px; gap:6px; }
+        .section-title { gap:8px; }
+        button { padding:0 8px; font-size:13px; overflow-wrap:normal; word-break:normal; hyphens:manual; }
+        .target,.finding,.confirm { padding:8px 10px; gap:8px; }
+        .target { flex-direction:column; align-items:flex-start; }
+        .target span { max-width:100%; }
+        .target strong,.target small { max-width:100%; overflow-wrap:normal; word-break:normal; text-overflow:ellipsis; }
+        .target strong { font-size:14px; }
+        .notice,.integration-info { margin:8px 6px; padding:10px; }
+        select { padding:0 6px; text-overflow:ellipsis; }
       }
     `; }
   }
