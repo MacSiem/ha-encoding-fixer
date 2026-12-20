@@ -297,7 +297,12 @@ def _served_file(hass: HomeAssistant, path: str) -> str | None:
     """The file behind a /local or /hacsfiles path, or None for any other path."""
     for prefix, base in (("/hacsfiles/", ("www", "community")), ("/local/", ("www",))):
         if path.startswith(prefix):
-            return hass.config.path(*base, *path[len(prefix):].split("/"))
+            parts = path[len(prefix):].split("/")
+            # A traversal, absolute or odd component never names a served file:
+            # "" is a path that cannot exist, so the copy counts as not loading.
+            if any(part in {"", ".", ".."} or "\\" in part or "\x00" in part for part in parts):
+                return ""
+            return hass.config.path(*base, *parts)
     return None
 
 
@@ -346,12 +351,24 @@ def _set_extra(hass: HomeAssistant, receipt: dict[str, Any], wanted: bool) -> st
     return "extra_module" if wanted else "existing_resource"
 
 
-def _listed_copy_loads(url: str, files: dict[str, str | None]) -> bool:
-    """A YAML copy loads when it is the integration's or its file is on disk."""
+def _listed_copy_loads(url: str, files: dict[str, str | None], root: str | None = None) -> bool:
+    """A YAML copy loads when it is the integration's or its file is on disk.
+
+    With ``root`` (the configuration folder) a file that resolves outside it,
+    for example through a symlink, does not count. Runs in the executor.
+    """
     if _path(url) == OWN_PATH:
         return True
     path = files.get(url)
-    return path is None or os.path.isfile(path)
+    if path is None:
+        return True
+    if not path or not os.path.isfile(path):
+        return False
+    if root is not None:
+        base = os.path.realpath(root)
+        if os.path.commonpath([base, os.path.realpath(path)]) != base:
+            return False
+    return True
 
 
 async def _async_reconcile_yaml(
@@ -363,7 +380,7 @@ async def _async_reconcile_yaml(
     copies += _foreign_copies(hass, [], receipt)
     files = {url: _served_file(hass, _path(url)) for url in copies}
     working = await hass.async_add_executor_job(
-        lambda: [url for url in copies if _listed_copy_loads(url, files)])
+        lambda: [url for url in copies if _listed_copy_loads(url, files, hass.config.path())])
     if receipt["closed"]:
         return "unavailable"
     result = _set_extra(hass, receipt, not working)

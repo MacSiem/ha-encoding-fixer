@@ -281,3 +281,30 @@ async def test_versioned_card_url_is_cacheable_and_legacy_urls_revalidate(
     for url in ("/ha_encoding_fixer/manifest.json", "/ha_encoding_fixer/www/ha-encoding-fixer-card.js"):
         response = await client.get(url)
         assert response.status == 404
+
+
+def test_served_file_rejects_traversal_and_symlinks_outside_the_config_folder(tmp_path):
+    import os
+    from types import SimpleNamespace
+
+    from custom_components.ha_encoding_fixer import frontend
+
+    config = tmp_path / "config"
+    (config / "www" / "community").mkdir(parents=True)
+    outside = tmp_path / "outside.js"
+    outside.write_text("x")
+    (config / "www" / "inside.js").write_text("x")
+    (config / "www" / "link.js").symlink_to(outside)
+    hass = SimpleNamespace(config=SimpleNamespace(path=lambda *p: os.path.join(str(config), *p)))
+    root = str(config)
+
+    def loads(url_path):
+        files = {"u": frontend._served_file(hass, url_path)}
+        return frontend._listed_copy_loads("u", files, root)
+
+    assert loads("/local/inside.js") is True
+    assert frontend._served_file(hass, "/other/x.js") is None
+    for bad in ("/local/../../outside.js", "/local/..", "/local//etc/passwd", "/local/a\\..\\b.js", "/local/./inside.js"):
+        assert frontend._served_file(hass, bad) == "", bad
+        assert loads(bad) is False, bad
+    assert loads("/local/link.js") is False

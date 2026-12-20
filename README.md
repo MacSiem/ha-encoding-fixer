@@ -314,6 +314,7 @@ that could later be applied. The optional `targets` field limits the scan
 (`configuration`, `automations`, `scripts`, `scenes`, `packages`,
 `entity_registry`); without it everything is scanned. When a user calls it,
 that user must be an administrator; automations and scripts may call it.
+A call without a user (an automation or script) gets the same answer with file and line or entity ID but never file contents, and only the administrator who wrote the automation sees it.
 
 With `response_variable` it returns:
 

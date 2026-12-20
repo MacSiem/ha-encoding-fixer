@@ -1,6 +1,6 @@
 # Changelog
 
-## 6.4.1 (Unreleased)
+## 6.4.1 (2026-12-20)
 
 - Before a fix, the card says in words what will change: how many items of which kind, up to three examples "before → after" for entity names, and that a dated copy of exactly what changes is kept before anything is written. File lines are still not shown in the browser.
 - For 30 seconds after a fix the card shows **Undo**. It puts back exactly the previous files and entity names, all or nothing; one tap sends one request. If a fixed file or name was changed in the meantime, nothing is undone and the card tells you why. After 30 seconds, restore the files from the same dated copy under Recovery; entity names can then only be renamed by hand.
