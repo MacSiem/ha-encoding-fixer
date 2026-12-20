@@ -1388,6 +1388,7 @@
         .target strong { font-size:14px; }
         .notice,.integration-info { margin:8px 6px; padding:10px; }
         select { padding:0 6px; text-overflow:ellipsis; }
+        .permission { padding:20px 6px; } .permission h2 { font-size:15px; overflow-wrap:normal; word-break:normal; }
       }
     `; }
   }
