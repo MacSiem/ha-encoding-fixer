@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Encoding Fixer — marketing render</title>
+<style>
+html,body{margin:0;font:16px Roboto,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{padding:24px;box-sizing:border-box;background:#f4f5f7;color:#1c1e26}
+body.dark{background:#111318;color:#e8eaf0}
+main{width:var(--w,480px)}
+ha-encoding-fixer{display:block;--primary-text-color:#1c1e26;--secondary-text-color:#5f6673;--card-background-color:#fff;--ha-card-background:#fff;--primary-background-color:#f4f5f7;--divider-color:#e1e4ea;--secondary-background-color:#eef0f4;--primary-color:#03a9f4;--text-primary-color:#fff;--accent-color:#ff9800;--success-color:#43a047;--warning-color:#ffa000;--error-color:#db4437}
+.dark ha-encoding-fixer{--primary-text-color:#e8eaf0;--secondary-text-color:#a3a9b6;--card-background-color:#1c1e26;--ha-card-background:#1c1e26;--primary-background-color:#111318;--divider-color:#2e323d;--secondary-background-color:#262a34;--primary-color:#4fc3f7;--text-primary-color:#0b1d26}
+</style></head><body><main><ha-encoding-fixer id="card"></ha-encoding-fixer></main>
+<script>
+// Minimal stand-in for Home Assistant's <ha-card> so the card gets its frame.
+customElements.define('ha-card', class extends HTMLElement {
+  constructor(){super();this.attachShadow({mode:'open'}).innerHTML='<style>:host{display:block;background:var(--ha-card-background,var(--card-background-color));border-radius:var(--ha-card-border-radius,12px);border:1px solid var(--divider-color);box-sizing:border-box;color:var(--primary-text-color)}</style><slot></slot>';}
+});
+</script>
+<script src="../../../ha-encoding-fixer.js"></script>
+<script>
+// Invented home with names broken by a UTF-8 -> Windows-1252 round trip. No real data.
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+const mode = params.get('mode') === 'local' ? 'local' : 'integration';
+const flow = params.get('flow') || '';
+document.body.className = theme;
+if (params.get('width')) document.documentElement.style.setProperty('--w', params.get('width') + 'px');
+try {
+  localStorage.setItem('ha-encoding-fixer-support-dismissed', '1');
+  localStorage.setItem('ha-encoding-fixer-integration-info-closed', '6.4');
+  localStorage.setItem('ha-encoding-fixer-integration-notified', '6.4');
+} catch (e) {}
+
+// UTF-8 bytes read back as Windows-1252: the classic mojibake.
+const CP1252 = {0x80:0x20AC,0x82:0x201A,0x83:0x0192,0x84:0x201E,0x85:0x2026,0x86:0x2020,0x87:0x2021,0x88:0x02C6,0x89:0x2030,0x8A:0x0160,0x8B:0x2039,0x8C:0x0152,0x8E:0x017D,0x91:0x2018,0x92:0x2019,0x93:0x201C,0x94:0x201D,0x95:0x2022,0x96:0x2013,0x97:0x2014,0x98:0x02DC,0x99:0x2122,0x9A:0x0161,0x9B:0x203A,0x9C:0x0153,0x9E:0x017E,0x9F:0x0178};
+const mj = (s) => Array.from(new TextEncoder().encode(s), (b) => String.fromCodePoint(CP1252[b] || b)).join('');
+
+const now = Date.now();
+const pad = (n) => String(n).padStart(2, '0');
+const stamp = (ms) => { const d = new Date(ms); return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; };
+const H = 3600e3, D = 24 * H;
+
+// ---- Registries read by the card on its own (read-only check) --------------
+const entities = [
+  { entity_id: 'light.living_room_lamp', name: mj('Living Room’s Lamp'), original_name: 'Lamp' },
+  { entity_id: 'light.cafe_corner_spotlight', name: mj('Café Corner Spotlight'), original_name: null },
+  { entity_id: 'switch.patio_string_lights', name: mj('Patio – String Lights'), original_name: 'Shelly Plus 1PM' },
+  { entity_id: 'sensor.sauna_temperature', name: null, original_name: mj('Sauna Temperature °C') },
+  { entity_id: 'light.kids_room_night_light', name: mj('Kids’ Room Night Light'), original_name: null },
+  { entity_id: 'light.facade_floodlight', name: null, original_name: mj('Façade Floodlight') },
+  { entity_id: 'lock.front_door', name: 'Front Door Lock', original_name: 'Front Door Lock' },
+  { entity_id: 'media_player.sonos_one', name: 'Sonos One', original_name: 'Sonos One' },
+  { entity_id: 'binary_sensor.hallway_motion', name: 'Hallway Motion Sensor', original_name: null },
+  { entity_id: 'binary_sensor.kitchen_leak', name: 'Kitchen Leak Sensor', original_name: null },
+];
+const devices = [
+  { manufacturer: 'Aqara', model: 'RTCGQ11LM', name_by_user: mj('Hallway Motion Sensor · Aqara'), name: 'Motion Sensor P1' },
+  { manufacturer: 'Aqara', model: 'SJCGQ11LM', name_by_user: mj('Kitchen Leak Sensor – Sink'), name: 'Water Leak Sensor' },
+  { manufacturer: 'Shelly', model: 'Plus 1PM', name_by_user: 'Patio Lights Relay', name: 'shellyplus1pm-a8032ab1c4' },
+  { manufacturer: 'Sonos', model: 'One', name_by_user: null, name: 'Sonos One' },
+  { manufacturer: 'Yale', model: 'Linus', name_by_user: 'Front Door Lock', name: 'Linus Smart Lock' },
+];
+const areas = [
+  { area_id: 'living_room', name: 'Living Room' }, { area_id: 'kitchen', name: 'Kitchen' },
+  { area_id: 'kids_bedroom', name: mj('Kids’ Bedroom') }, { area_id: 'hallway', name: 'Hallway' },
+  { area_id: 'garage', name: 'Garage' }, { area_id: 'garden', name: 'Garden' }, { area_id: 'office', name: 'Office' },
+];
+const resources = [
+  { type: 'module', url: '/hacsfiles/mini-graph-card/mini-graph-card-bundle.js' },
+  { type: 'module', url: '/hacsfiles/ha-encoding-fixer/ha-encoding-fixer.js' },
+];
+const dashboards = [{ url_path: 'dashboard-energy', mode: 'storage', title: mj('Energy – Overview') }];
+const lovelace = {
+  null: { title: 'Home', views: [
+    { path: 'home', title: 'Home', cards: [
+      { type: 'weather-forecast', name: mj('Weather · 5-day forecast') },
+      { type: 'entities', title: mj('Living Room’s Climate'), entities: ['sensor.living_room_temperature'] },
+    ] },
+  ] },
+  'dashboard-energy': { views: [ { path: 'kitchen', title: 'Kitchen', cards: [ { type: 'heading', heading: mj('Crème Brûlée Oven Timer') } ] } ] },
+};
+
+// ---- Integration answers ----------------------------------------------------
+const targets = [
+  { target_id: 'configuration', available: true }, { target_id: 'automations', available: true },
+  { target_id: 'scripts', available: true }, { target_id: 'scenes', available: true },
+  { target_id: 'packages', available: false }, { target_id: 'entity_registry', available: true },
+];
+let backups = [
+  { backup_id: stamp(now - 2 * D - 5 * H), file_count: 2, restorable: true },
+  { backup_id: stamp(now - 9 * D - 3 * H), file_count: 1, restorable: true },
+  { backup_id: stamp(now - 16 * D - 7 * H), file_count: 1, restorable: false },
+];
+const cid = (i) => ['Rk7wQ2Lm9xTaV4c8NbE1yH0s', 'p3ZdF6uJ1qWn8KeA2tYc5LgB', 'Hs9Vm4Xa7Ce2Np6Rk1Ty3Ub8', 'Lq2Wn5Jd8Fa1Ze4Gx7Cb0Mv3', 'Ty6Pk9Rh2Sb5Nw8Qd1Jf4Lc7', 'Ag3Bn6Cm9Dk2Ej5Fh8Gl1Hp4', 'Wx1Yz4Ab7Cd0Ef3Gh6Ij9Kl2', 'Mn5Op8Qr1St4Uv7Wx0Yz3Ab6', 'Cd9Ef2Gh5Ij8Kl1Mn4Op7Qr0'][i];
+const findings = [
+  { change_id: cid(0), target_id: 'entity_registry', entity_ref: 'kq7Rw2Lm9xTa', kind: 'mojibake', before: mj('Living Room’s Lamp'), after: 'Living Room’s Lamp' },
+  { change_id: cid(1), target_id: 'entity_registry', entity_ref: 'Vb3Nc8Ze1Fq6', kind: 'mojibake', before: mj('Café Corner Spotlight'), after: 'Café Corner Spotlight' },
+  { change_id: cid(2), target_id: 'entity_registry', entity_ref: 'Hj5Ty2Ws9Mx4', kind: 'mojibake', before: mj('Patio – String Lights'), after: 'Patio – String Lights' },
+  { change_id: cid(3), target_id: 'automations', file_ref: 'automations', line: 14, kind: 'mojibake' },
+  { change_id: cid(4), target_id: 'automations', file_ref: 'automations', line: 52, kind: 'mojibake' },
+  { change_id: cid(5), target_id: 'scripts', file_ref: 'scripts', line: 8, kind: 'mojibake' },
+  { change_id: cid(6), target_id: 'scenes', file_ref: 'scenes', line: 23, kind: 'mojibake' },
+  { change_id: cid(7), target_id: 'configuration', file_ref: 'configuration', line: 1, kind: 'bom' },
+];
+
+const delay = (v, ms = 120) => new Promise((r) => setTimeout(() => r(v), ms));
+async function callWS(msg) {
+  const type = msg.type;
+  switch (type) {
+    case 'config/entity_registry/list': return delay(entities);
+    case 'config/device_registry/list': return delay(devices);
+    case 'config/area_registry/list': return delay(areas);
+    case 'lovelace/resources': return delay(resources);
+    case 'lovelace/dashboards/list': return delay(dashboards);
+    case 'lovelace/config': return delay(lovelace[msg.url_path || null]);
+    case 'persistent_notification/get': return delay([]);
+    case 'ha_encoding_fixer/targets': return delay({ targets });
+    case 'ha_encoding_fixer/list_backups': return delay({ backups });
+    case 'ha_encoding_fixer/preview': return delay({ preview_id: 'pv-' + stamp(now), findings, total_findings: findings.length, truncated: false, completeness: 'complete' }, 400);
+    case 'ha_encoding_fixer/apply': {
+      const id = stamp(Date.now());
+      backups = [{ backup_id: id, file_count: 4, restorable: true }, ...backups];
+      return delay({ status: 'success', changed: msg.change_ids.length, backup_id: id, restart_recommended: false, reload_domains: ['automation', 'scene', 'script'], undo_seconds: 30 }, 500);
+    }
+    case 'ha_encoding_fixer/undo': return delay({ status: 'success', undone: 8, restart_recommended: false, reload_domains: ['automation', 'scene', 'script'] });
+    case 'ha_encoding_fixer/restore': return delay({ status: 'success', restored: 2, restart_recommended: false, reload_domains: ['automation'] });
+  }
+  console.error('unmocked callWS', type);
+  throw { code: 'unknown_command' };
+}
+
+const components = ['homeassistant', 'frontend', 'lovelace', 'automation', 'script', 'scene', 'shelly', 'sonos', 'zha'];
+if (mode === 'integration') components.push('ha_encoding_fixer');
+const hass = {
+  language: 'en', locale: { language: 'en' },
+  themes: { darkMode: theme === 'dark', theme: 'default' },
+  user: { id: 'b1c9e7a24f6d4c08', name: 'Alex', is_admin: true },
+  config: { version: '2026.12.3', components, time_zone: 'Europe/Berlin', location_name: 'Home' },
+  connection: { subscribeMessage: async () => () => {}, subscribeEvents: async () => () => {} },
+  states: {}, entities: {}, devices: {}, areas: {},
+  callWS, callService: async () => ({}), callApi: async () => ({}),
+};
+
+const card = document.getElementById('card');
+const config = { type: 'custom:ha-encoding-fixer' };
+if (params.get('tab')) config.default_tab = params.get('tab');
+card.setConfig(config);
+card.hass = hass;
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const q = (sel) => card.shadowRoot.querySelector(sel);
+async function runFlow() {
+  await wait(500);
+  if (flow === 'scan') { q('[data-action="local-scan"]')?.click(); return; }
+  if (flow === 'review' || flow === 'applied') {
+    q('[data-action="preview"]')?.click();
+    await wait(800);
+    const confirm = q('input[data-confirm]');
+    if (confirm) { confirm.checked = true; confirm.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (flow === 'applied') {
+      await wait(200);
+      q('[data-action="apply"]')?.click();
+      await wait(1200);
+      q('[data-action="section"][data-section="recovery"]')?.click();
+      await wait(200);
+      const select = q('[data-backup-select]');
+      if (select && select.options[2]) { select.value = select.options[2].value; select.dispatchEvent(new Event('change', { bubbles: true })); }
+      await wait(200);
+      const rc = q('input[data-restore-confirm]');
+      if (rc) { rc.checked = true; rc.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
+  }
+}
+runFlow();
+</script>
+</body></html>
