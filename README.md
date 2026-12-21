@@ -139,12 +139,17 @@ All names are synthetic. See [capture provenance](docs/screenshots/README.md).
    (non-admin) users see only a notice.
 2. **Scan.** Choose the allowlisted targets (configuration, automations,
    scripts, scenes, packages, entity registry) and press **Create preview**.
-3. **Preview.** Review the redacted findings and select the changes to repair.
-   Nothing is written at this stage.
-4. **Repair.** Tick the confirmation and press **Repair selected**. A backup of
-   every target is made first, the result is validated and then applied.
-5. **Undo.** Open **Recovery**, pick the backup and press **Undo** (restore) to
-   return the files and entity names to their state before the repair.
+3. **Preview.** Review the redacted findings (use **Select all** or tick single
+   findings). Nothing is written at this stage.
+4. **Repair.** Tick "I reviewed N selected findings and want to fix them." and
+   press **Apply selected fixes: N**. A dated copy of exactly what changes is
+   kept first, the result is validated and then applied.
+5. **Undo.** Right after the repair the card shows **Undo (30 s)**. One tap puts
+   back the previous file bytes exactly and the exact previous entity names,
+   all or nothing. Later (after 30 seconds, or after a restart) open
+   **Recovery**, pick the dated copy, tick the confirmation and press
+   **Restore selected backup**. Entity names cannot be restored that way;
+   rename them by hand.
 
 ## Installation
 
