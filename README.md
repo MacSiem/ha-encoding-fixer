@@ -2,6 +2,16 @@
 
 ![Encoding Fixer — repair broken characters in names](banner.png)
 
+
+<!-- marketing-gallery -->
+<p align="center">
+  <a href="docs/screenshots/marketing/showcase-01.jpg"><img src="docs/screenshots/marketing/showcase-01-800.jpg" alt="Find broken names" width="400"></a>
+  <a href="docs/screenshots/marketing/showcase-02.jpg"><img src="docs/screenshots/marketing/showcase-02-800.jpg" alt="Review before you fix" width="400"></a><br>
+  <a href="docs/screenshots/marketing/showcase-03.jpg"><img src="docs/screenshots/marketing/showcase-03-800.jpg" alt="Fixed, with a way back" width="400"></a>
+  <a href="docs/screenshots/marketing/showcase-04.jpg"><img src="docs/screenshots/marketing/showcase-04-800.jpg" alt="You choose what is checked" width="400"></a>
+</p>
+<!-- /marketing-gallery -->
+
 Find and safely repair UTF-8/mojibake text in selected Home Assistant YAML
 files and entity-registry names. Encoding Fixer is local-only, administrator
 only, and uses a preview → confirm → backup → validate → apply → verify
