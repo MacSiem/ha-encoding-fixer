@@ -1,4 +1,4 @@
-{"root":"/private/tmp/claude-501/s/313991504018/scratchpad/shots/render/ha-encoding-fixer-v6.4.1","out":"/Volumes/Samsung_SSD/dev/repos/ha-encoding-fixer-shots-20261221/docs/screenshots/marketing","dpr":2,
+{"root":"<root>","out":"docs/screenshots/marketing","dpr":2,
 "forbid":["QA ","QA_","Synthetic","synthetic","Demo","Test ","Lorem","undefined","null","NaN"],
 "shots":[
 {"file":"01-names-check-light.png","url":"/docs/screenshots/marketing/harness.html?width=640&theme=light&mode=local&flow=scan","width":640,"selector":"ha-encoding-fixer","wait":2500},
