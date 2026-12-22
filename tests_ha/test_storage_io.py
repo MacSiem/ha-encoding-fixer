@@ -25,7 +25,7 @@ OWN_BLOCKING_HELPERS = {
     "restore_file_from_backup", "list_backups", "prune_backups", "restore_backup",
     "prepare_file_transaction", "commit_file_transaction", "rollback_file_transaction",
     "build_file_scan", "build_file_preview", "scan_config_files", "read_regular_bytes",
-    "_prepare_undo_plans", "_read_plugin_version", "latest_restorable_backup",
+    "_prepare_undo_plans", "preview_restore", "_plan_restore", "_read_plugin_version", "latest_restorable_backup",
 }
 
 

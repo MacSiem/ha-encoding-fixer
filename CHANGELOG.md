@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.4.2 (2026-12-22)
+
+- The newest copy of every file is now always kept, and so is the newest copy of every repaired entity name. Until now only the 10 newest copies stayed, so the only copy of a file you rarely repair could disappear when other files were repaired often. The limit of 10 now applies to the remaining copies. The README explains how many copies can add up.
+- Copies that hold both files and entity names can now be restored from the card. Only the files come back; the card says clearly that entity names from such a copy stay as they are.
+- When you pick a copy, the card shows what restoring it would change before you confirm. If a file or the copy changes after that, nothing is written and you see a new summary.
+- A damaged or unreadable copy never causes another copy to be removed.
+- When the integration is installed but not loaded, the card, the scan action and Home Assistant say so in English or Polish instead of reporting an unknown command.
+- If the integration fails to start, it cleans up what that attempt created. Your copies and existing dashboard resources stay.
+- If cleaning up after an interrupted fix cannot be verified, Settings → System → Repairs now shows it too.
+- Nothing to do when you update. The update itself removes no copies.
+
 ## 6.4.1 (2026-12-20)
 
 - Before a fix, the card says in words what will change: how many items of which kind, up to three examples "before → after" for entity names, and that a dated copy of exactly what changes is kept before anything is written. File lines are still not shown in the browser.

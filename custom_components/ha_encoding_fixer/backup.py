@@ -7,6 +7,8 @@ separate so they can be tested without importing Home Assistant.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import os
 import stat
@@ -21,14 +23,19 @@ try:
     from .const import BACKUP_DIR_NAME
 except ImportError:  # pragma: no cover - direct pure-test import
     BACKUP_DIR_NAME = "ha_encoding_fixer_backups"
+try:
+    from . import scanner
+except ImportError:  # pragma: no cover - direct pure-test import
+    scanner = None
 
+ENTITY_REGISTRY_PATH = ".storage/core.entity_registry"
 BACKUP_ID_RE = re.compile(r"^\d{8}-\d{6}$")
 FIXED_ALLOWLIST = {
     "configuration.yaml",
     "automations.yaml",
     "scripts.yaml",
     "scenes.yaml",
-    ".storage/core.entity_registry",
+    ENTITY_REGISTRY_PATH,
 }
 EXCLUDED_PACKAGE_DIRS = {
     ".git",
@@ -41,6 +48,10 @@ EXCLUDED_PACKAGE_DIRS = {
 
 class RollbackIncomplete(OSError):
     """A failed restore whose own rollback could not be verified."""
+
+
+class RestoreStale(OSError):
+    """The copy or a target file is not what the restore preview showed."""
 
 
 @dataclass(frozen=True)
@@ -96,7 +107,7 @@ def validate_backup_content_path(relative_path: str) -> str:
 def validate_restore_content_path(relative_path: str) -> str:
     """Accept only targets that are safe to restore while HA is running."""
     normalized = validate_backup_content_path(relative_path)
-    if normalized == ".storage/core.entity_registry":
+    if normalized == ENTITY_REGISTRY_PATH:
         raise ValueError("Entity registry backups require offline recovery")
     return normalized
 
@@ -317,8 +328,13 @@ def restore_file_from_backup(
     }
 
 
-def _backup_inventory(root: Path) -> dict[str, tuple[bytes, int]]:
-    """Read every entry, rejecting incomplete or unsafe inventories."""
+def _backup_inventory(
+    root: Path, *, files_only: bool = False
+) -> dict[str, tuple[bytes, int]]:
+    """Read every entry, rejecting incomplete or unsafe inventories.
+
+    With ``files_only`` a copy of the entity registry is left out.
+    """
     entries: dict[str, tuple[bytes, int]] = {}
     def fail(error: OSError) -> None:
         raise OSError("backup inventory unavailable") from error
@@ -333,13 +349,20 @@ def _backup_inventory(root: Path) -> dict[str, tuple[bytes, int]]:
             if path.is_symlink():
                 raise OSError("unsafe backup entry")
             relative = path.relative_to(root).as_posix()
+            if files_only and relative == ENTITY_REGISTRY_PATH:
+                continue
             validate_restore_content_path(relative)
             entries[relative] = _read_regular(path)
     return entries
 
 
 def list_backups(hass: Any, *, _include_mtime: bool = False) -> list[dict[str, Any]]:
-    """Return available backup directories and their relative file paths."""
+    """Return available backup directories with content-free file counts.
+
+    ``restorable``: everything in the copy can be restored while Home Assistant
+    runs. ``files_only``: the copy also holds the entity registry, so only its
+    files can. Neither: offline recovery only.
+    """
     config_root = _config_root(hass)
     backup_root = config_root / BACKUP_DIR_NAME
     if not backup_root.exists():
@@ -356,6 +379,7 @@ def list_backups(hass: Any, *, _include_mtime: bool = False) -> list[dict[str, A
         ):
             continue
         file_count = 0
+        registry = False
         latest_mtime = None
         restorable = True
         def incomplete(_error: OSError) -> None:
@@ -394,14 +418,15 @@ def list_backups(hass: Any, *, _include_mtime: bool = False) -> list[dict[str, A
                         latest_mtime = max(latest_mtime or info.st_mtime, info.st_mtime)
                     except OSError:
                         restorable = False
-                try:
-                    validate_restore_content_path(relative_path)
-                except ValueError:
-                    restorable = False
+                if relative_path == ENTITY_REGISTRY_PATH:
+                    registry = True
+        restorable_files = file_count - int(registry)
         item = {
             "backup_id": directory.name,
             "file_count": file_count,
-            "restorable": restorable and file_count > 0,
+            "restorable": restorable and not registry and file_count > 0,
+            "files_only": restorable and registry and restorable_files > 0,
+            "restorable_files": restorable_files,
         }
         if _include_mtime:
             item["_latest_mtime"] = latest_mtime
@@ -442,17 +467,74 @@ def _removable_backup_tree(directory: Path) -> list[Path] | None:
     return None if failed else plan
 
 
+def _broken_registry_names(raw: bytes) -> set[str] | None:
+    """Return a key per entity whose broken name this registry copy preserves.
+
+    ``None`` when the copy cannot be read as an entity registry.
+    """
+    if scanner is None:
+        return None
+    try:
+        entities = json.loads(raw)["data"]["entities"]
+        keys: set[str] = set()
+        for entity in entities:
+            name = entity.get("name")
+            if not isinstance(name, str) or (name.isascii() and "\\" not in name):
+                continue
+            detected = scanner.detect_mojibake(name)
+            if detected and not detected["uncertain"] and detected["fixed"] != name:
+                keys.add(f"name:{entity.get('id') or entity['entity_id']}")
+        return keys
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return None
+
+
+def _backup_subjects(directory: Path, plan: list[Path]) -> tuple[set[str], set[str]]:
+    """Return what a copy holds and the part of it that is proven readable.
+
+    Subjects are relative file paths and, for a copy of the entity registry,
+    the entities whose broken name it preserves. Only a proven subject makes an
+    older copy of the same subject dispensable.
+    """
+    subjects: set[str] = set()
+    proven: set[str] = set()
+    for path in plan:
+        if stat.S_ISDIR(path.lstat().st_mode):
+            continue
+        relative_path = path.relative_to(directory).as_posix()
+        subjects.add(relative_path)
+        try:
+            raw, _mode = _read_regular(path)
+            raw.decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if not raw:
+            continue
+        if relative_path == ENTITY_REGISTRY_PATH:
+            names = _broken_registry_names(raw)
+            if names is None:
+                continue
+            subjects |= names
+            proven |= names
+        proven.add(relative_path)
+    return subjects, proven
+
+
 def prune_backups(
     hass: Any,
     keep: int,
     *,
     protected: set[str] | frozenset[str] = frozenset(),
 ) -> list[str]:
-    """Remove the oldest timestamped backups beyond ``keep``.
+    """Remove old copies that no file and no entity name depends on.
 
-    The newest ``keep`` backup directories and every ``protected`` ID are
-    always kept. Directories with unexpected content are never touched.
-    Returns the removed backup IDs.
+    The newest copy of every file, and of every entity whose broken name is
+    preserved, always stays; a copy of several files stays while it is the
+    newest one of any of them. Of the other copies the newest ``keep`` stay.
+    ``protected`` IDs and directories with unexpected content are never
+    removed, and a copy that cannot be read never makes another one
+    dispensable. Everything removed here was also beyond the newest ``keep``
+    directories, the limit used up to 6.4.1. Returns the removed backup IDs.
     """
     if keep < 1:
         raise ValueError("At least one backup must be kept")
@@ -475,14 +557,35 @@ def prune_backups(
         key=lambda entry: entry.name,
         reverse=True,
     )
-    removed: list[str] = []
-    for directory in candidates[keep:]:
-        if directory.name in protected:
-            continue
+    if len(candidates) <= keep:
+        return []
+    covered: set[str] = set()
+    others: list[tuple[Path, list[Path]]] = []
+    removable: list[tuple[Path, list[Path]]] = []
+    for position, directory in enumerate(candidates):
         try:
             plan = _removable_backup_tree(directory)
             if plan is None:
                 continue
+            subjects, proven = _backup_subjects(directory, plan)
+        except OSError:
+            continue
+        if not subjects:
+            # Left by a failed attempt: it holds nothing and uses no place.
+            if position >= keep:
+                removable.append((directory, plan))
+            continue
+        newest_of_something = bool(subjects - covered)
+        covered |= proven
+        if not newest_of_something:
+            others.append((directory, plan))
+    removable.extend(others[keep:])
+
+    removed: list[str] = []
+    for directory, plan in removable:
+        if directory.name in protected:
+            continue
+        try:
             for path in plan:
                 info = path.lstat()
                 if stat.S_ISDIR(info.st_mode):
@@ -497,26 +600,30 @@ def prune_backups(
     return removed
 
 
-def restore_backup(
+def _plan_restore(
     hass: Any,
     backup_id: str,
-    *,
-    validator: Callable[[Path, str, bytes], None] | None = None,
-) -> dict[str, Any]:
-    """Restore every file from a named backup directory.
+    validator: Callable[[Path, str, bytes], None] | None,
+    files_only: bool,
+) -> tuple[Path, Path, list[dict[str, Any]], bool]:
+    """Read and validate one complete restore without writing anything.
 
-    The current version of each target file is backed up first, because
-    restore is also a write path.
+    Returns the configuration root, the backup directory, one plan per file and
+    whether the copy also holds the entity registry (only with ``files_only``;
+    otherwise such a copy is rejected).
     """
     if not BACKUP_ID_RE.match(backup_id):
         raise ValueError(f"Invalid backup id: {backup_id}")
 
     config_root = _config_root(hass)
+    if (config_root / BACKUP_DIR_NAME).is_symlink():
+        raise OSError("unsafe backup root")
     backup_root = config_root / BACKUP_DIR_NAME / backup_id
     if backup_root.is_symlink() or not backup_root.is_dir():
         raise FileNotFoundError(backup_id)
 
     plans: list[dict[str, Any]] = []
+    registry = False
     def fail_inventory(error: OSError) -> None:
         raise OSError("backup inventory unavailable") from error
     for current, directories, filenames in os.walk(
@@ -528,14 +635,15 @@ def restore_backup(
         current_path = Path(current)
         if any((current_path / name).is_symlink() for name in directories):
             raise OSError("unsafe backup entry")
-        directories[:] = [
-            name for name in directories if not (current_path / name).is_symlink()
-        ]
         for filename in filenames:
             source = current_path / filename
             if source.is_symlink() or not source.is_file():
                 raise OSError("unsafe backup entry")
             relative_path = source.relative_to(backup_root).as_posix()
+            if files_only and relative_path == ENTITY_REGISTRY_PATH:
+                # Home Assistant holds the registry in memory: never written here.
+                registry = True
+                continue
             validate_restore_content_path(relative_path)
             data, source_mode = _read_regular(source)
             if validator is not None and Path(relative_path).suffix.casefold() in {
@@ -561,9 +669,85 @@ def restore_backup(
 
     if not plans:
         raise ValueError("Backup contains no restorable files")
+    return config_root, backup_root, plans, registry
+
+
+def _digest(content: tuple[bytes, int] | None) -> str | None:
+    if content is None:
+        return None
+    data, mode = content
+    return hashlib.sha256(f"{mode:o}:".encode() + data).hexdigest()
+
+
+def _restore_digests(
+    plans: list[dict[str, Any]],
+) -> dict[str, tuple[str | None, str | None]]:
+    return {
+        plan["relative_path"]: (
+            _digest((plan["data"], plan["mode"])),
+            _digest(plan["original"]),
+        )
+        for plan in plans
+    }
+
+
+def preview_restore(
+    hass: Any,
+    backup_id: str,
+    *,
+    validator: Callable[[Path, str, bytes], None] | None = None,
+) -> dict[str, Any]:
+    """Describe what restoring the files of one copy would do; writes nothing.
+
+    ``digests`` binds a later restore to exactly the bytes read here and is for
+    the server only.
+    """
+    _root, _backup_root, plans, registry = _plan_restore(
+        hass, backup_id, validator, True
+    )
+    return {
+        "digests": _restore_digests(plans),
+        "entity_names": registry,
+        "files": [
+            {
+                "file": plan["relative_path"],
+                "state": (
+                    "missing"
+                    if plan["original"] is None
+                    else "same"
+                    if plan["original"] == (plan["data"], plan["mode"])
+                    else "different"
+                ),
+            }
+            for plan in plans
+        ],
+    }
+
+
+def restore_backup(
+    hass: Any,
+    backup_id: str,
+    *,
+    validator: Callable[[Path, str, bytes], None] | None = None,
+    files_only: bool = False,
+    expected: dict[str, tuple[str | None, str | None]] | None = None,
+) -> dict[str, Any]:
+    """Restore every file from a named backup directory.
+
+    The current version of each target file is backed up first, because
+    restore is also a write path. A copy that also holds the entity registry is
+    rejected unless ``files_only`` is set; the registry is then left alone.
+    ``expected`` (from ``preview_restore``) stops the restore before any write
+    if the copy or a target file changed since the preview.
+    """
+    config_root, backup_root, plans, _registry = _plan_restore(
+        hass, backup_id, validator, files_only
+    )
+    if expected is not None and _restore_digests(plans) != expected:
+        raise RestoreStale("changed since the preview")
 
     expected_inventory = {plan["relative_path"]: (plan["data"], plan["mode"]) for plan in plans}
-    if _backup_inventory(backup_root) != expected_inventory:
+    if _backup_inventory(backup_root, files_only=files_only) != expected_inventory:
         raise OSError("backup changed")
 
     # Only after every backup entry, destination and YAML document has passed
@@ -585,7 +769,7 @@ def restore_backup(
 
     changed: list[dict[str, Any]] = []
     try:
-        if _backup_inventory(backup_root) != expected_inventory:
+        if _backup_inventory(backup_root, files_only=files_only) != expected_inventory:
             raise OSError("backup changed")
         for plan in plans:
             # Roll back this target even if replace succeeded but fsync or

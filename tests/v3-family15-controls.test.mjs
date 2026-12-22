@@ -19,7 +19,7 @@ for(const source of sources)test(source+': native labels keep all repair/recover
   const backup=card.shadowRoot.querySelector('[data-backup-select]');assert.ok(backup.getAttribute('aria-label'));backup.focus();backup.value='synthetic-backup';backup.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
   assert.equal(card._selectedBackup,'synthetic-backup');assert.equal(card.shadowRoot.activeElement,card.shadowRoot.querySelector('[data-backup-select]'));
   assert.equal(card.shadowRoot.querySelector('[data-action=restore]').disabled,true);
-  assert.equal(calls.length,0);card._hass.user.is_admin=false;card._render();assert.equal(card.shadowRoot.querySelector('[data-action=apply]'),null);
+  assert.deepEqual(calls.map(call=>call.type),['ha_encoding_fixer/restore_preview'],'choosing a copy only reads its summary');card._hass.user.is_admin=false;card._render();assert.equal(card.shadowRoot.querySelector('[data-action=apply]'),null);
  }finally{card.remove();dom.window.close();}
 });
 

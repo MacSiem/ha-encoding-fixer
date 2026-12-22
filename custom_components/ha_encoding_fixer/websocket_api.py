@@ -46,6 +46,9 @@ UNDO_GRACE_SECONDS = 15
 # Repairs entry raised only when an automatic rollback could not be verified:
 # then the administrator has to act (restore the dated backup).
 ISSUE_ROLLBACK_FAILED = "rollback_failed"
+# Answer of every command and action while no config entry is loaded. The key
+# is translated in translations/*.json; permissions are always checked first.
+NOT_LOADED = "not_loaded"
 ENTITY_TARGET_ID = "entity_registry"
 ALL_TARGET_IDS = (*scanner.DEFAULT_TARGET_IDS, ENTITY_TARGET_ID)
 # Targets whose changes Home Assistant can apply with a reload service.
@@ -160,6 +163,8 @@ class EncodingFixerWorkflow:
         self._operations: OrderedDict[tuple[str, str], dict[str, Any]] = OrderedDict()
         # owner -> exact previous values of that owner's latest fix (Undo).
         self._undo: dict[str, dict[str, Any]] = {}
+        # Restore previews: digests of the copy and of the files it replaces.
+        self._restore_previews: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._closed = False
         self._active_operations = 0
         self._drained = asyncio.Event()
@@ -169,7 +174,7 @@ class EncodingFixerWorkflow:
     async def _activity(self):
         """Track one full public workflow operation for lifecycle draining."""
         if self._closed:
-            raise workflow.WorkflowError("integration_unavailable")
+            raise workflow.WorkflowError(NOT_LOADED)
         self._active_operations += 1
         self._drained.clear()
         try:
@@ -196,6 +201,7 @@ class EncodingFixerWorkflow:
         self._previews.clear()
         self._operations.clear()
         self._undo.clear()
+        self._restore_previews.clear()
         if cancellation is not None:
             raise cancellation
 
@@ -218,11 +224,12 @@ class EncodingFixerWorkflow:
 
     def _clean_previews(self) -> None:
         now = time.monotonic()
-        for preview_id in list(self._previews):
-            if self._previews[preview_id]["expires_monotonic"] <= now:
-                self._previews.pop(preview_id, None)
-        while len(self._previews) > MAX_PREVIEWS:
-            self._previews.popitem(last=False)
+        for previews in (self._previews, self._restore_previews):
+            for preview_id in list(previews):
+                if previews[preview_id]["expires_monotonic"] <= now:
+                    previews.pop(preview_id, None)
+            while len(previews) > MAX_PREVIEWS:
+                previews.popitem(last=False)
 
     def _remember_operation(
         self,
@@ -681,6 +688,7 @@ class EncodingFixerWorkflow:
                         _LOGGER.error(
                             "Encoding Fixer cancellation cleanup failed (rollback_failed)"
                         )
+                        _report_rollback_failed(self.hass, backup_id)
                     raise cancel_err
                 except Exception as err:  # noqa: BLE001
                     if not await self._async_rollback_entities(applied_entities):
@@ -852,15 +860,73 @@ class EncodingFixerWorkflow:
         return {"schema_version": 1, "backups": backups}
 
     @_requires_active
+    @_read_session
+    async def async_preview_restore(
+        self,
+        connection: websocket_api.ActiveConnection,
+        backup_id: str,
+    ) -> dict[str, Any]:
+        """Say what restoring the files of one copy would change; writes nothing.
+
+        The browser gets counts per target, never paths or contents. The
+        preview ID binds the restore to exactly the bytes read here.
+        """
+        owner = self._owner(connection)
+        async with self._lock:
+            try:
+                preview = await self.hass.async_add_executor_job(
+                    partial(
+                        backup.preview_restore,
+                        self.hass,
+                        backup_id,
+                        validator=workflow.validate_yaml_bytes,
+                    )
+                )
+            except workflow.WorkflowError:
+                raise
+            except Exception as err:  # noqa: BLE001 - no paths in the answer
+                raise workflow.WorkflowError("restore_preview_failed") from err
+            preview_id = secrets.token_urlsafe(24)
+            self._restore_previews[preview_id] = {
+                "owner": owner,
+                "expires_monotonic": time.monotonic() + PREVIEW_TTL_SECONDS,
+                "backup_id": backup_id,
+                "digests": preview["digests"],
+            }
+            self._clean_previews()
+        files = preview["files"]
+        states = Counter(item["state"] for item in files)
+        return {
+            "schema_version": 1,
+            "preview_id": preview_id,
+            "backup_id": backup_id,
+            "files": len(files),
+            "counts": dict(Counter(_file_target_id(item["file"]) for item in files)),
+            "different": states["different"],
+            "missing": states["missing"],
+            # The copy also holds entity names; the restore leaves them alone.
+            "entity_names": preview["entity_names"],
+        }
+
+    @_requires_active
     async def async_restore(
         self,
         connection: websocket_api.ActiveConnection,
         backup_id: str,
         operation_id: str,
         confirmed: bool,
+        preview_id: str | None = None,
     ) -> dict[str, Any]:
+        """Restore a copy, bound to its preview when ``preview_id`` is given.
+
+        A copy that also holds entity names needs the preview, which says that
+        only the files are restored.
+        """
         owner = self._owner(connection)
-        fingerprint = self._fingerprint("restore", {"backup_id": backup_id})
+        payload = {"backup_id": backup_id}
+        if preview_id is not None:
+            payload["preview_id"] = preview_id
+        fingerprint = self._fingerprint("restore", payload)
         async with self._lock:
             replay = self._replay_operation(owner, operation_id, fingerprint)
             if replay is not None:
@@ -868,6 +934,19 @@ class EncodingFixerWorkflow:
             if not confirmed:
                 raise workflow.WorkflowError("confirmation_required")
             try:
+                expected = None
+                if preview_id is not None:
+                    self._clean_previews()
+                    preview = self._restore_previews.get(preview_id)
+                    if (
+                        preview is None
+                        or preview["owner"] != owner
+                        or preview["backup_id"] != backup_id
+                    ):
+                        raise workflow.WorkflowError("restore_preview_unavailable")
+                    # One restore per preview, whatever its outcome.
+                    self._restore_previews.pop(preview_id, None)
+                    expected = preview["digests"]
                 restore_task = asyncio.ensure_future(
                     self.hass.async_add_executor_job(
                         partial(
@@ -875,6 +954,8 @@ class EncodingFixerWorkflow:
                             self.hass,
                             backup_id,
                             validator=workflow.validate_yaml_bytes,
+                            files_only=preview_id is not None,
+                            expected=expected,
                         )
                     )
                 )
@@ -912,6 +993,8 @@ class EncodingFixerWorkflow:
                 if isinstance(err, backup.RollbackIncomplete):
                     code = "rollback_failed"
                     _report_rollback_failed(self.hass, backup_id)
+                elif isinstance(err, backup.RestoreStale):
+                    code = "stale_restore_preview"
                 else:
                     code = (
                         err.code
@@ -932,7 +1015,7 @@ class EncodingFixerWorkflow:
 def _service(hass: HomeAssistant) -> EncodingFixerWorkflow:
     service = hass.data.get(DOMAIN, {}).get(DATA_WORKFLOW)
     if not isinstance(service, EncodingFixerWorkflow):
-        raise workflow.WorkflowError("integration_unavailable")
+        raise workflow.WorkflowError(NOT_LOADED)
     return service
 
 
@@ -942,6 +1025,15 @@ def _send_error(
     err: Exception,
 ) -> None:
     code = err.code if isinstance(err, workflow.WorkflowError) else "request_failed"
+    if code == NOT_LOADED:
+        connection.send_error(
+            message_id,
+            NOT_LOADED,
+            "Encoding Fixer is not loaded",
+            translation_key=NOT_LOADED,
+            translation_domain=DOMAIN,
+        )
+        return
     _LOGGER.warning("Encoding Fixer request failed (%s)", code)
     connection.send_error(message_id, code, "The request could not be completed safely.")
 
@@ -1037,10 +1129,27 @@ async def _ws_list_backups(hass, connection, msg) -> None:
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): f"{DOMAIN}/restore_preview",
+        vol.Required("backup_id"): vol.Match(backup.BACKUP_ID_RE),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_restore_preview(hass, connection, msg) -> None:
+    try:
+        result = await _service(hass).async_preview_restore(connection, msg["backup_id"])
+        connection.send_result(msg["id"], result)
+    except Exception as err:  # noqa: BLE001
+        _send_error(connection, msg["id"], err)
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): f"{DOMAIN}/restore",
         vol.Required("backup_id"): vol.Match(backup.BACKUP_ID_RE),
         vol.Required("operation_id"): vol.All(str, vol.Length(min=16, max=128)),
         vol.Required("confirmed"): bool,
+        vol.Optional("preview_id"): vol.All(str, vol.Length(min=16, max=128)),
     }
 )
 @websocket_api.require_admin
@@ -1052,6 +1161,7 @@ async def _ws_restore(hass, connection, msg) -> None:
             msg["backup_id"],
             msg["operation_id"],
             msg["confirmed"],
+            msg.get("preview_id"),
         )
         connection.send_result(msg["id"], result)
     except Exception as err:  # noqa: BLE001
@@ -1067,6 +1177,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         _ws_apply,
         _ws_undo,
         _ws_list_backups,
+        _ws_restore_preview,
         _ws_restore,
     ):
         websocket_api.async_register_command(hass, handler)

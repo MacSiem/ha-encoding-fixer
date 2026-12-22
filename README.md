@@ -71,7 +71,11 @@ workflow remains loaded; a restart or unload clears that retry history.
   registry mutation.
 - No browser storage is used as an authority for previews, confirmations,
   backup IDs or operations.
-- Backup listings expose only timestamp IDs and file counts.
+- Backup listings and the summary before a restore expose only timestamp IDs and
+  counts per target, never file names, paths or contents.
+- Notifications, Repairs entries, sensor attributes and events can be seen by
+  every household member, so they never hold file names, entity names or text
+  from your files.
 - Client errors are generic; detailed diagnostics remain in local Home
   Assistant logs without configuration contents.
 - Non-administrators see an explanation and the card makes no privileged
@@ -157,9 +161,11 @@ All names are synthetic. See [capture provenance](docs/screenshots/README.md).
 5. **Undo.** Right after the repair the card shows **Undo (30 s)**. One tap puts
    back the previous file bytes exactly and the exact previous entity names,
    all or nothing. Later (after 30 seconds, or after a restart) open
-   **Recovery**, pick the dated copy, tick the confirmation and press
-   **Restore selected backup**. Entity names cannot be restored that way;
-   rename them by hand.
+   **Recovery**, pick the dated copy, read what it would change, tick the
+   confirmation and press **Restore selected backup**. From a copy that also
+   holds entity names only the files come back; entity names cannot be restored
+   that way,
+   so rename them by hand.
 
 ## Installation
 
@@ -199,7 +205,7 @@ copy the folder `custom_components/ha_encoding_fixer` to
 - **YAML-managed resources** are never edited. The integration adds the card as
   a frontend module only when your resources do not list a copy that can load.
   To list the integration's copy yourself, use
-  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.4.1` with `type: module`.
+  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.4.2` with `type: module`.
 - Removing or disabling the integration hands the card back to the Dashboard
   entry, if it is still installed.
 
@@ -264,7 +270,7 @@ kopie zapasowe wymagają integracji, patrz
 - **Zasoby zarządzane w YAML** nie są edytowane. Integracja dodaje kartę jako
   moduł frontendu tylko wtedy, gdy zasoby nie wskazują działającej kopii.
   Kopię integracji możesz wpisać sam:
-  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.4.1` z `type: module`.
+  `/ha_encoding_fixer/ha-encoding-fixer-card.js?v=6.4.2` z `type: module`.
 - Usunięcie lub wyłączenie integracji oddaje kartę wpisowi Dashboard, jeśli jest
   zainstalowany.
 
@@ -344,6 +350,8 @@ that could later be applied. The optional `targets` field limits the scan
 (`configuration`, `automations`, `scripts`, `scenes`, `packages`,
 `entity_registry`); without it everything is scanned. When a user calls it,
 that user must be an administrator; automations and scripts may call it.
+While the integration is not loaded, the action stays listed and answers that
+Encoding Fixer is not loaded.
 A call without a user (an automation or script) gets the same answer with file and line or entity ID but never file contents, and only the administrator who wrote the automation sees it.
 
 With `response_variable` it returns:
@@ -417,6 +425,12 @@ files first, restores all selected backup contents as one operation and
 verifies the bytes. If restore fails, it attempts to restore the complete
 pre-restore state.
 
+When you pick a copy, the card first shows what restoring it would do: how many
+files of which kind come back, how many differ from the current files and how
+many are missing now. The restore is tied to exactly that summary. If one of the
+files or the copy changes after it, nothing is written and the card shows a new
+summary to confirm. A summary can be used once and expires after 15 minutes.
+
 After a successful apply or restore that changed only `automations.yaml`,
 `scripts.yaml` or `scenes.yaml`, the card offers a **Reload** button for those
 domains instead of recommending a restart. Changes to `configuration.yaml` or
@@ -425,14 +439,47 @@ packages still recommend restarting Home Assistant after reviewing the result.
 Entity-registry fixes are made and rolled back through Home Assistant's
 entity-registry API. Their backing-store backup is deliberately **not**
 restored by the card while Home Assistant is running, because the in-memory
-registry could overwrite it. Such a backup is marked as offline-recovery-only
-and should be used only with Home Assistant stopped.
+registry could overwrite it. A copy that holds files and entity names is marked
+"files only, without entity names": the card restores its files with the same
+checks as any other copy and leaves entity names as they are. A copy of entity
+names alone is marked as offline-recovery-only and should be used only with Home
+Assistant stopped.
 
-After each successful apply or restore, Encoding Fixer keeps the 10 newest
-backup directories and removes older ones. The backups used by that operation
-are always kept. A directory containing anything other than regular backup
-files from the allowlist (for example a symlink or a file you added) is never
-removed automatically.
+### How many copies are kept
+
+After each successful fix or restore, Encoding Fixer removes old copies by these
+rules:
+
+- The newest copy of every file always stays, however old it is. So does the
+  newest copy of every entity name that was broken when the copy was made. A
+  copy of several files stays as long as it is the newest one of any of them.
+- Of all other copies, the 10 newest stay and older ones are removed.
+- The copies used by the operation that just finished are always kept.
+- A copy that cannot be read, is empty or is damaged does not count as a newer
+  copy of anything, so it never causes another copy to be removed. A directory
+  containing anything other than regular backup files from the allowlist (for
+  example a symlink or a file you added) is never removed automatically.
+
+The number of copies therefore stops growing at 10 plus one for every different
+file ever copied and every different entity whose name was broken in a copy;
+repairing the same file again and again does not add more. Damaged copies and directories with
+other content come on top of that. There is no fixed limit in megabytes: the
+only copy of a file is never removed to save space. To free space, delete old
+dated folders in `ha_encoding_fixer_backups` in the configuration folder
+yourself.
+
+**Ile kopii zostaje:** najnowsza kopia każdego pliku zostaje zawsze, bez względu
+na wiek, tak samo najnowsza kopia każdej nazwy encji, która była błędna w chwili
+jej tworzenia. Kopia kilku plików zostaje, dopóki jest najnowszą kopią choć
+jednego z nich. Z pozostałych kopii zostaje 10 najnowszych. Kopia nieczytelna,
+pusta lub uszkodzona nigdy nie powoduje usunięcia innej. Liczba kopii przestaje
+więc rosnąć na 10 plus po jednej na każdy różny skopiowany plik i każdą encję,
+której nazwa była w kopii błędna (ponad to zostają kopie uszkodzone i katalogi z
+inną zawartością). Limitu w megabajtach nie ma; stare katalogi z datą w
+`ha_encoding_fixer_backups` możesz usunąć ręcznie.
+**Przywracanie:** po wybraniu kopii karta pokazuje, co się zmieni, i przywraca
+dokładnie to. Jeśli plik lub kopia zmienią się później, niczego nie zapisuje. Z
+kopii, która obejmuje także nazwy encji, wracają tylko pliki.
 
 Backups can contain configuration and should be protected with the same file
 permissions and retention policy as the Home Assistant configuration itself.
@@ -457,7 +504,7 @@ administrator who made the fix can undo it, and only the latest fix. A restart
 or reload of the integration ends the Undo window.
 
 After those 30 seconds, files come back with **Restore** under Recovery from the
-same dated copy (the 10 newest copies are kept). Entity names have no later
+same dated copy (see [How many copies are kept](#how-many-copies-are-kept)). Entity names have no later
 live restore: rename them by hand, or use the registry copy with Home Assistant
 stopped.
 

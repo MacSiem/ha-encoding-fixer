@@ -118,7 +118,8 @@ class AuthorizationRegressionTests(unittest.TestCase):
         ]
         self.assertEqual(
             {node.name for node in handlers},
-            {"_ws_targets", "_ws_preview", "_ws_apply", "_ws_undo", "_ws_list_backups", "_ws_restore"},
+            {"_ws_targets", "_ws_preview", "_ws_apply", "_ws_undo", "_ws_list_backups",
+             "_ws_restore_preview", "_ws_restore"},
         )
         for handler in handlers:
             decorators = {ast.unparse(item) for item in handler.decorator_list}

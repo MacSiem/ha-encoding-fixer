@@ -8,7 +8,7 @@
       }
     },
     "abort": {
-      "already_configured": "Encoding Fixer jest juz skonfigurowany."
+      "already_configured": "Encoding Fixer jest już skonfigurowany."
     }
   },
   "entity": {
@@ -51,6 +51,9 @@
     }
   },
   "exceptions": {
+    "not_loaded": {
+      "message": "Encoding Fixer nie jest załadowany. Dodaj go lub załaduj ponownie w Ustawienia → Urządzenia oraz usługi."
+    },
     "invalid_target_selection": {
       "message": "Wybierz co najmniej jeden dostępny cel."
     },

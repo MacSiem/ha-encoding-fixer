@@ -25,7 +25,7 @@ from homeassistant.helpers import config_validation as cv
 
 from . import workflow
 from .const import DOMAIN, SERVICE_SCAN
-from .websocket_api import ALL_TARGET_IDS, _service
+from .websocket_api import ALL_TARGET_IDS, NOT_LOADED, _service
 
 SCAN_SCHEMA = vol.Schema(
     {
@@ -40,7 +40,10 @@ SCAN_SCHEMA = vol.Schema(
 
 @callback
 def async_register_services(hass: HomeAssistant) -> None:
-    """Register the scan service once per Home Assistant runtime."""
+    """Register the scan service once per Home Assistant runtime.
+
+    It stays registered without a loaded entry and then answers ``not_loaded``.
+    """
 
     async def async_scan(call: ServiceCall) -> ServiceResponse:
         # Same rule as Home Assistant's admin services: a call made by a
@@ -59,6 +62,11 @@ def async_register_services(hass: HomeAssistant) -> None:
                     translation_domain=DOMAIN,
                     translation_key="invalid_target_selection",
                 ) from err
+            if err.code == NOT_LOADED:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key=NOT_LOADED,
+                ) from err
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="scan_failed",
@@ -71,8 +79,3 @@ def async_register_services(hass: HomeAssistant) -> None:
         schema=SCAN_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
-
-
-@callback
-def async_unregister_services(hass: HomeAssistant) -> None:
-    hass.services.async_remove(DOMAIN, SERVICE_SCAN)

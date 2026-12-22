@@ -115,7 +115,7 @@ async def test_binary_sensor_is_opt_in_and_follows_scans(hass: HomeAssistant) ->
     assert hass.states.get(entity_id).state == "off"
 
 
-async def test_service_removed_on_unload_and_translated(hass: HomeAssistant) -> None:
+async def test_service_stays_after_unload_and_is_translated(hass: HomeAssistant) -> None:
     entry = await _setup(hass)
     assert hass.services.has_service(DOMAIN, "scan")
     for language, name in (("en", "Scan for mojibake"), ("pl", "Skanuj w poszukiwaniu błędów kodowania")):
@@ -125,7 +125,7 @@ async def test_service_removed_on_unload_and_translated(hass: HomeAssistant) -> 
         entity = await async_get_translations(hass, language, "entity", [DOMAIN])
         assert f"component.{DOMAIN}.entity.binary_sensor.mojibake_found.name" in entity
     assert await hass.config_entries.async_unload(entry.entry_id)
-    assert not hass.services.has_service(DOMAIN, "scan")
+    assert hass.services.has_service(DOMAIN, "scan")
 
 
 async def test_scan_service_refuses_inactive_and_unknown_users_but_allows_automations(

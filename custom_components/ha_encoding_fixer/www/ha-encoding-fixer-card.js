@@ -1,8 +1,8 @@
-/* HA Tools split — ha-encoding-fixer v6.4.1 (2026-12-16) — single-tool standalone repo */
+/* HA Tools split — ha-encoding-fixer v6.4.2 (2026-12-22) — single-tool standalone repo */
 (() => {
   'use strict';
 
-  const VERSION = '6.4.1';
+  const VERSION = '6.4.2';
   const TAG = 'ha-encoding-fixer';
   const API = 'ha_encoding_fixer';
   const _asText = (value) => value == null ? '' : String(value);
@@ -21,7 +21,8 @@
   const UNDO_MS = 30000;
   const SUPPORT_KEY = 'ha-encoding-fixer-support-dismissed';
   // Answers that mean no Encoding Fixer integration is running on the server.
-  const ABSENT_CODES = new Set(['integration_unavailable', 'unknown_command']);
+  // not_loaded: installed (or removed without a restart), but not running.
+  const ABSENT_CODES = new Set(['not_loaded', 'integration_unavailable', 'unknown_command']);
   const ABSENT_RECHECK_MS = 30000;
   // The integration can be downloaded from the HACS catalog. Only then does the
   // card on its own tell administrators about it: a note in the card and one
@@ -68,6 +69,7 @@
   const RELOAD_LABELS = Object.freeze({ automation: 'Automations', script: 'Scripts', scene: 'Scenes' });
   const ERROR_MESSAGES = Object.freeze({
     authorization_required: 'Administrator access is required.',
+    not_loaded: 'The Encoding Fixer integration is not loaded. Add or reload it in Settings → Devices & services, then try again.',
     integration_unavailable: 'The Encoding Fixer integration is not available. Reload the integration and try again.',
     invalid_target_selection: 'Select at least one available target.',
     invalid_change_selection: 'The selected findings are no longer valid. Create a new preview.',
@@ -83,6 +85,9 @@
     too_many_findings: 'The preview is too large to process safely in one operation.',
     apply_failed: 'The operation failed safely. Create a new preview before retrying.',
     restore_failed: 'The backup could not be restored safely.',
+    restore_preview_failed: 'This copy cannot be restored safely: something in it or in its target folder is missing, linked or not allowed. Nothing was changed.',
+    restore_preview_unavailable: 'The summary of this copy expired or was already used. Nothing was restored; check the new summary and confirm again.',
+    stale_restore_preview: 'A file or the copy changed after the summary was made. Nothing was restored; check the new summary and confirm again.',
     request_failed: 'The request could not be completed safely.',
     write_failed: 'A file could not be written, so everything was put back as it was. Check free disk space and file permissions, then create a new preview.',
     undo_unavailable: 'Undo is no longer available: 30 seconds passed, it was already used, or Home Assistant restarted. The dated copy is under Recovery, where you can restore the files.',
@@ -283,7 +288,19 @@
   "Verified server backups": "Zweryfikowane kopie zapasowe",
   "Refresh": "Odśwież",
   "Only timestamp IDs and file counts are shown. Paths and file contents stay on the Home Assistant host.": "Widoczne są tylko identyfikatory czasowe i liczby plików. Ścieżki i treść plików pozostają na hoście Home Assistant.",
-  "Backups containing the entity-registry store are intentionally not restored while Home Assistant is running; use them only for offline recovery.": "Kopii zawierających rejestr encji nie można przywrócić podczas działania Home Assistant; służą wyłącznie do odzyskiwania offline.",
+  "From a copy that also holds entity names only the files are restored. A copy of entity names alone is for offline recovery, with Home Assistant stopped.": "Z kopii, która obejmuje także nazwy encji, przywracane są tylko pliki. Kopia samych nazw encji służy do odzyskiwania offline, przy zatrzymanym Home Assistant.",
+  " · files only, without entity names": " · tylko pliki, bez nazw encji",
+  "Reading the copy…": "Odczytywanie kopii…",
+  "Restoring this copy puts back files: {count} ({parts}).": "Przywrócenie tej kopii odtworzy pliki: {count} ({parts}).",
+  "Different from the current files: {different}. Missing now, so created again: {missing}.": "Różnią się od obecnych plików: {different}. Teraz ich nie ma, więc powstaną ponownie: {missing}.",
+  "The current files are copied first, so you can return to them the same way.": "Najpierw powstaje kopia obecnych plików, więc możesz do nich wrócić w ten sam sposób.",
+  "This copy also holds entity names. They are not restored here and stay as they are: rename entities by hand, or use the registry copy with Home Assistant stopped.": "Ta kopia obejmuje także nazwy encji. Nie są tu przywracane i zostają bez zmian: zmień je ręcznie albo użyj kopii rejestru przy zatrzymanym Home Assistant.",
+  "I understand that only the files from this copy are restored, not the entity names. The files are verified, and a rollback backup is created first.": "Rozumiem, że z tej kopii przywracane są tylko pliki, bez nazw encji. Pliki są weryfikowane, a wcześniej powstaje kopia umożliwiająca wycofanie zmian.",
+  "Entity names were not changed.": "Nazwy encji pozostały bez zmian.",
+  "This copy cannot be restored safely: something in it or in its target folder is missing, linked or not allowed. Nothing was changed.": "Tej kopii nie można bezpiecznie przywrócić: czegoś w niej lub w katalogu docelowym brakuje, jest dowiązaniem albo nie jest dozwolone. Niczego nie zmieniono.",
+  "The summary of this copy expired or was already used. Nothing was restored; check the new summary and confirm again.": "Podsumowanie tej kopii wygasło lub zostało już użyte. Niczego nie przywrócono; sprawdź nowe podsumowanie i potwierdź ponownie.",
+  "A file or the copy changed after the summary was made. Nothing was restored; check the new summary and confirm again.": "Plik lub kopia zmieniły się po utworzeniu podsumowania. Niczego nie przywrócono; sprawdź nowe podsumowanie i potwierdź ponownie.",
+  "The Encoding Fixer integration is not loaded. Add or reload it in Settings → Devices & services, then try again.": "Integracja Encoding Fixer nie jest załadowana. Dodaj ją lub załaduj ponownie w Ustawienia → Urządzenia oraz usługi, a potem spróbuj ponownie.",
   "Backup": "Kopia zapasowa",
   "Choose a backup…": "Wybierz kopię zapasową…",
   "I understand that restore writes allowlisted files, verifies them, and creates a rollback backup first.": "Rozumiem, że przywrócenie zapisuje dozwolone pliki i weryfikuje je, a wcześniej tworzy kopię umożliwiającą wycofanie zmian.",
@@ -363,7 +380,7 @@
   "{target}: {count} names": "{target}: nazwy {count}",
   "For example: {examples}.": "Na przykład: {examples}.",
   "File lines are not shown here; they stay on the Home Assistant host.": "Wierszy plików tu nie widać; zostają na serwerze Home Assistant.",
-  "Before anything is written, a dated copy of exactly what changes is kept. For 30 seconds after the fix you can tap Undo; later you can restore the files from that copy under Recovery (the 10 newest copies are kept).": "Zanim cokolwiek zostanie zapisane, powstaje kopia z datą dokładnie tego, co się zmienia. Przez 30 sekund po naprawie możesz nacisnąć Cofnij; później możesz przywrócić pliki z tej kopii w sekcji Odzyskiwanie (zostaje 10 najnowszych kopii).",
+  "Before anything is written, a dated copy of exactly what changes is kept. For 30 seconds after the fix you can tap Undo; later you can restore the files from that copy under Recovery (the newest copy of every file always stays, and the 10 newest of the others).": "Zanim cokolwiek zostanie zapisane, powstaje kopia z datą dokładnie tego, co się zmienia. Przez 30 sekund po naprawie możesz nacisnąć Cofnij; później możesz przywrócić pliki z tej kopii w sekcji Odzyskiwanie (najnowsza kopia każdego pliku zostaje zawsze, a z pozostałych 10 najnowszych).",
   "Entity names can be undone only within those 30 seconds; after that, rename them by hand.": "Nazwy encji można cofnąć tylko w ciągu tych 30 sekund; później zmień je ręcznie.",
   "Undo ({seconds} s)": "Cofnij ({seconds} s)",
   "Undoing…": "Cofanie…",
@@ -397,12 +414,14 @@
       this._backups = [];
       this._selectedBackup = '';
       this._restoreConfirmed = false;
+      this._restoreSummary = null;
       this._notice = null;
       this._reloadDomains = [];
       this._undo = null;
       this._narrow = false;
       this._integration = true;
       this._serverAbsent = false;
+      this._notLoaded = false;
       this._absentCheckedAt = 0;
       this._local = null;
       this._infoClosed = null;
@@ -456,10 +475,12 @@
         this._backups = [];
         this._selectedBackup = '';
         this._restoreConfirmed = false;
+        this._restoreSummary = null;
         this._notice = null;
         this._reloadDomains = [];
         this._clearUndo();
         this._serverAbsent = false;
+        this._notLoaded = false;
         this._local = null;
       }
       this._connection = nextConnection;
@@ -567,7 +588,8 @@
         }
         if (input.matches('[data-backup-select]')) {
           this._selectedBackup = input.value;
-          this._restoreConfirmed = false;
+          void this._loadRestoreSummary();
+          return;
         }
         if (input.matches('[data-restore-confirm]')) this._restoreConfirmed = input.checked;
         this._render();
@@ -592,6 +614,7 @@
     _markAbsent(error) {
       if (!ABSENT_CODES.has(this._errorCode(error))) return false;
       this._serverAbsent = true;
+      this._notLoaded = this._errorCode(error) === 'not_loaded';
       this._absentCheckedAt = _clock();
       this._targetsError = false;
       if (this._notice?.scope === 'targets' || this._notice?.scope === 'backups') this._notice = null;
@@ -626,6 +649,7 @@
         this._targetsError = false;
         if (this._serverAbsent) {
           this._serverAbsent = false;
+          this._notLoaded = false;
           this._notice = null;
         }
         if (this._notice?.scope === 'targets') this._notice = null;
@@ -657,9 +681,10 @@
         if (!Array.isArray(response?.backups)) throw { code: 'request_failed' };
         this._backups = response.backups.filter((item) => Number.isInteger(item?.file_count) && item.file_count > 0);
         if (this._notice?.scope === 'backups') this._notice = null;
-        if (this._selectedBackup && !this._backups.some((item) => item.backup_id === this._selectedBackup && item.restorable !== false)) {
+        if (this._selectedBackup && !this._backups.some((item) => item.backup_id === this._selectedBackup && this._canRestore(item))) {
           this._selectedBackup = '';
           this._restoreConfirmed = false;
+          this._restoreSummary = null;
         }
         this._render();
       } catch (error) {
@@ -668,6 +693,42 @@
           this._notice.scope = 'backups';
         }
       }
+    }
+
+    // files_only: the copy also holds entity names; only its files come back.
+    _canRestore(item) {
+      return item.restorable !== false || item.files_only === true;
+    }
+
+    // Read-only: what restoring the chosen copy would change. The restore is
+    // bound to exactly this summary, so a later change on the server stops it.
+    async _loadRestoreSummary(epoch = this._epoch) {
+      this._restoreConfirmed = false;
+      const backupId = this._selectedBackup;
+      if (!backupId) { this._restoreSummary = null; this._render(); return; }
+      const summary = { backupId, status: 'loading' };
+      this._restoreSummary = summary;
+      this._render();
+      let next;
+      try {
+        const response = await this._call('restore_preview', { backup_id: backupId }, epoch);
+        if (typeof response?.preview_id !== 'string' || !response.preview_id || !Number.isInteger(response.files)) throw { code: 'request_failed' };
+        next = { ...response, backupId, status: 'ready' };
+      } catch (error) {
+        const code = this._errorCode(error);
+        if (code === 'request_cancelled') return;
+        // An older integration has no summary; it restores ordinary copies as before.
+        next = { backupId, status: code === 'unknown_command' ? 'unsupported' : 'error', code };
+      }
+      if (this._restoreSummary !== summary) return;
+      this._restoreSummary = next;
+      this._render();
+    }
+
+    _restoreReady() {
+      const summary = this._restoreSummary;
+      return Boolean(this._selectedBackup) && summary?.backupId === this._selectedBackup
+        && (summary.status === 'ready' || summary.status === 'unsupported');
     }
 
     _clearPreview(render = true) {
@@ -762,7 +823,7 @@
 
     async _restore() {
       if (this._busy || !this._isAdmin()) return;
-      if (!this._selectedBackup || !this._restoreConfirmed) {
+      if (!this._restoreReady() || !this._restoreConfirmed) {
         this._setNotice('error', 'Choose a backup and confirm the restore first.');
         return;
       }
@@ -771,25 +832,28 @@
       this._reloadDomains = [];
       this._render();
       const epoch = this._epoch;
+      const summary = this._restoreSummary;
       try {
         const response = await this._call('restore', {
           backup_id: this._selectedBackup,
           operation_id: this._operationId(),
           confirmed: true,
+          ...(summary.preview_id ? { preview_id: summary.preview_id } : {}),
         }, epoch);
         if (response?.status !== 'success' || !Number.isInteger(response.restored) || response.restored < 0) throw { code: 'request_failed' };
         this._restoreConfirmed = false;
         this._reloadDomains = this._reloadAdvice(response);
         this._notice = { kind: 'success', message: this._reloadDomains.length && response.restart_recommended === false
           ? 'Restored and verified files: {count}. Reload {targets} to use the result.'
-          : 'Restored and verified files: {count}. Restart Home Assistant after reviewing the result.', values: { count: response.restored, targets: this._reloadTargets() } };
+          : 'Restored and verified files: {count}. Restart Home Assistant after reviewing the result.', values: { count: response.restored, targets: this._reloadTargets() }, extra: summary.entity_names === true ? 'Entity names were not changed.' : '' };
         await this._loadBackups(epoch);
       } catch (error) {
         if (this._errorCode(error) !== 'request_cancelled') this._showError(error);
       } finally {
         if (epoch === this._epoch) {
           this._busy = false;
-          this._render();
+          // A summary is used once: read the copy again before another restore.
+          await this._loadRestoreSummary(epoch);
         }
       }
     }
@@ -1116,16 +1180,35 @@
 
     _backupMarkup() {
       const t = (message, values) => _esc(this._t(message, values));
-      const options = this._backups.map((item) => `<option value="${_esc(item.backup_id)}" ${this._selectedBackup === item.backup_id ? 'selected' : ''} ${item.restorable === false ? 'disabled' : ''}>${_esc(item.backup_id)} · ${t('Files: {count}', { count: Number(item.file_count || 0) })}${item.restorable === false ? t(' · offline recovery only') : ''}</option>`).join('');
+      const options = this._backups.map((item) => `<option value="${_esc(item.backup_id)}" ${this._selectedBackup === item.backup_id ? 'selected' : ''} ${this._canRestore(item) ? '' : 'disabled'}>${_esc(item.backup_id)} · ${t('Files: {count}', { count: Number((item.files_only === true ? item.restorable_files : item.file_count) || 0) })}${item.files_only === true ? t(' · files only, without entity names') : item.restorable === false ? t(' · offline recovery only') : ''}</option>`).join('');
+      const ready = this._restoreReady();
+      const filesOnly = this._restoreSummary?.entity_names === true;
       return `
         <section class="panel restore-panel">
           <div class="section-title"><div><span class="eyebrow">${t('Recovery')}</span><h2>${t('Verified server backups')}</h2></div><button class="secondary" data-action="list-backups" type="button" ${this._busy ? 'disabled' : ''}>${t('Refresh')}</button></div>
           <p class="muted">${t('Only timestamp IDs and file counts are shown. Paths and file contents stay on the Home Assistant host.')}</p>
-          <p class="muted">${t('Backups containing the entity-registry store are intentionally not restored while Home Assistant is running; use them only for offline recovery.')}</p>
+          <p class="muted">${t('From a copy that also holds entity names only the files are restored. A copy of entity names alone is for offline recovery, with Home Assistant stopped.')}</p>
           <select data-backup-select aria-label="${t('Backup')}" ${this._busy ? 'disabled' : ''}><option value="">${t('Choose a backup…')}</option>${options}</select>
-          <label class="confirm"><input type="checkbox" data-restore-confirm ${this._restoreConfirmed ? 'checked' : ''} ${this._selectedBackup ? '' : 'disabled'}><span>${t('I understand that restore writes allowlisted files, verifies them, and creates a rollback backup first.')}</span></label>
-          <button class="danger" data-action="restore" type="button" ${!this._selectedBackup || !this._restoreConfirmed || this._busy ? 'disabled' : ''}>${t('Restore selected backup')}</button>
+          ${this._restoreSummaryMarkup()}
+          <label class="confirm"><input type="checkbox" data-restore-confirm ${this._restoreConfirmed ? 'checked' : ''} ${ready && !this._busy ? '' : 'disabled'}><span>${t(filesOnly ? 'I understand that only the files from this copy are restored, not the entity names. The files are verified, and a rollback backup is created first.' : 'I understand that restore writes allowlisted files, verifies them, and creates a rollback backup first.')}</span></label>
+          <button class="danger" data-action="restore" type="button" ${!ready || !this._restoreConfirmed || this._busy ? 'disabled' : ''}>${t('Restore selected backup')}</button>
         </section>`;
+    }
+
+    _restoreSummaryMarkup() {
+      const summary = this._restoreSummary;
+      if (!summary || summary.status === 'unsupported') return '';
+      const t = (message, values) => _esc(this._t(message, values));
+      if (summary.status === 'loading') return `<div class="effect" data-restore-summary><p>${t('Reading the copy…')}</p></div>`;
+      if (summary.status === 'error') return `<div class="effect" data-restore-summary data-restore-blocked role="status"><p>${t(ERROR_MESSAGES[summary.code] || ERROR_MESSAGES.restore_preview_failed)}</p></div>`;
+      const parts = Object.entries(summary.counts || {}).map(([id, count]) => `${this._t(LABELS[id] || id)}: ${_asText(count)}`).join(', ');
+      const lines = [
+        t('Restoring this copy puts back files: {count} ({parts}).', { count: summary.files, parts }),
+        t('Different from the current files: {different}. Missing now, so created again: {missing}.', { different: Number(summary.different || 0), missing: Number(summary.missing || 0) }),
+        t('The current files are copied first, so you can return to them the same way.'),
+      ];
+      const names = summary.entity_names === true ? `<p data-names-not-restored><strong>${t('This copy also holds entity names. They are not restored here and stay as they are: rename entities by hand, or use the registry copy with Home Assistant stopped.')}</strong></p>` : '';
+      return `<div class="effect" data-restore-summary>${lines.map((line) => `<p>${line}</p>`).join('')}${names}</div>`;
     }
 
     _confirmText() {
@@ -1146,7 +1229,7 @@
         .map((item) => `"${_visibleText(item.before)}" → "${_visibleText(item.after)}"`);
       if (examples.length) lines.push(this._t('For example: {examples}.', { examples: examples.join('; ') }));
       if (selected.some((item) => item.target_id !== 'entity_registry')) lines.push(this._t('File lines are not shown here; they stay on the Home Assistant host.'));
-      lines.push(this._t('Before anything is written, a dated copy of exactly what changes is kept. For 30 seconds after the fix you can tap Undo; later you can restore the files from that copy under Recovery (the 10 newest copies are kept).'));
+      lines.push(this._t('Before anything is written, a dated copy of exactly what changes is kept. For 30 seconds after the fix you can tap Undo; later you can restore the files from that copy under Recovery (the newest copy of every file always stays, and the 10 newest of the others).'));
       if (counts.has('entity_registry')) lines.push(this._t('Entity names can be undone only within those 30 seconds; after that, rename them by hand.'));
       return lines;
     }
@@ -1208,7 +1291,7 @@
       }
       if (!this._integration || this._serverAbsent) {
         this._renderedPreviewId = null;
-        const html = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><header><div><span class="eyebrow">${t('Home Assistant · local only')}</span><h1>Encoding Fixer</h1><p data-card-only>${t('On its own this card checks names read-only and shows what would change. Repairs with a backup and rollback run in the Encoding Fixer integration.')}</p></div><span class="shield">${t('Admin')}</span></header>${this._integrationInfoVisible() ? this._integrationInfoHtml() : ''}${this._localMarkup()}${this._config.show_support !== false && !supportDismissed() ? ownDonateFooter((message) => this._t(message)) : ''}</ha-card>`;
+        const html = `<style>${this._styles()}</style>${this._toolbar()}<ha-card><header><div><span class="eyebrow">${t('Home Assistant · local only')}</span><h1>Encoding Fixer</h1><p data-card-only>${t('On its own this card checks names read-only and shows what would change. Repairs with a backup and rollback run in the Encoding Fixer integration.')}</p></div><span class="shield">${t('Admin')}</span></header>${this._integration && this._notLoaded ? `<div class="notice warning not-loaded" data-not-loaded role="status">${t(ERROR_MESSAGES.not_loaded)}</div>` : ''}${this._integrationInfoVisible() ? this._integrationInfoHtml() : ''}${this._localMarkup()}${this._config.show_support !== false && !supportDismissed() ? ownDonateFooter((message) => this._t(message)) : ''}</ha-card>`;
         if (html === this._renderedHtml) return;
         this._renderedHtml = html;
         this.shadowRoot.innerHTML = html;
@@ -1222,7 +1305,7 @@
       const selectedCount = this._selectedChanges.size;
       const reload = this._reloadDomains.length ? `<button class="secondary reload" data-action="reload" type="button" ${this._busy ? 'disabled' : ''}>${t('Reload {targets}', { targets: this._reloadTargets() })}</button>` : '';
       const undo = this._undo ? `<button class="secondary undo" data-action="undo" type="button" ${this._busy ? 'disabled' : ''}>${t(this._undo.sending ? 'Undoing…' : 'Undo ({seconds} s)', { seconds: this._undoSeconds() })}</button>` : '';
-      const notice = this._notice ? `<div class="notice ${_esc(this._notice.kind)}" role="status">${_esc(this._t(this._notice.message, this._notice.values))}</div>` : '';
+      const notice = this._notice ? `<div class="notice ${_esc(this._notice.kind)}" role="status">${_esc(this._t(this._notice.message, this._notice.values))}${this._notice.extra ? ` ${t(this._notice.extra)}` : ''}</div>` : '';
       const preview = this._previewState;
       const confirmation = preview && (preview.findings || []).length ? `
         <div class="effect" data-effect-summary>${this._effectMarkup()}</div>
@@ -1325,6 +1408,7 @@
       .notice.error { color:var(--error-color, #b3261e); background:color-mix(in srgb, var(--error-color, #b3261e) 9%, transparent); border-color:color-mix(in srgb, var(--error-color, #b3261e) 25%, transparent); }
       .notice.success { color:var(--primary-text-color, #000); background:var(--card-background-color, #fff); border-color:var(--success-color, #16855b); }
       .notice.warning { margin:0 0 12px; color:var(--primary-text-color); background:color-mix(in srgb, var(--warning-color, #ed8b00) 9%, transparent); border-color:var(--warning-color, #ed8b00); border-left-width:4px; }
+      .notice.not-loaded { margin:18px; }
       select { width:100%; min-height:44px; padding:0 12px; color:var(--primary-text-color); background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:10px; margin:14px 0 2px; }
       .donate { display:flex; align-items:center; justify-content:center; gap:12px; padding:8px 16px; border-top:1px solid var(--divider-color); color:var(--secondary-text-color); font-size:12px; line-height:1.4; }
       .donate a { color:var(--primary-color); font-weight:750; text-decoration:none; }
@@ -1386,7 +1470,7 @@
         .target span { max-width:100%; }
         .target strong,.target small { max-width:100%; overflow-wrap:normal; word-break:normal; text-overflow:ellipsis; }
         .target strong { font-size:14px; }
-        .notice,.integration-info { margin:8px 6px; padding:10px; }
+        .notice,.notice.not-loaded,.integration-info { margin:8px 6px; padding:10px; }
         select { padding:0 6px; text-overflow:ellipsis; }
         .permission { padding:20px 6px; } .permission h2 { font-size:15px; overflow-wrap:normal; word-break:normal; }
       }

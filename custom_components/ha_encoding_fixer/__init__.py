@@ -3,26 +3,28 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.const import Platform
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.typing import ConfigType
 
 from .const import (
     DATA_FRONTEND,
-    DATA_SERVICES_REGISTERED,
     DATA_WORKFLOW,
-    DATA_WS_REGISTERED,
     DOMAIN,
 )
 from . import frontend
 from .diagnostics import Diagnostics
-from .services import async_register_services, async_unregister_services
+from .services import async_register_services
 from .websocket_api import EncodingFixerWorkflow, async_register_commands
 
 _LOGGER = logging.getLogger(__name__)
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 # Repair of 6.2.0-6.3.0. The card source is now settled automatically, so an open
 # issue is removed on start-up after an update instead of staying in Repairs.
@@ -34,6 +36,17 @@ def _delete_retired_issues(hass: HomeAssistant) -> None:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the action and the WebSocket commands once per Home Assistant run.
+
+    They exist without a loaded entry and then answer ``not_loaded``, always
+    after checking permissions.
+    """
+    async_register_commands(hass)
+    async_register_services(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up HA Encoding Fixer from a config entry."""
     _delete_retired_issues(hass)
@@ -41,25 +54,46 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     diagnostics = Diagnostics(hass, entry.entry_id)
     await diagnostics.async_load()
     bucket[entry.entry_id] = {"diagnostics": diagnostics}
-    if DATA_WORKFLOW not in bucket:
-        bucket[DATA_WORKFLOW] = EncodingFixerWorkflow(hass, diagnostics)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
-    if not bucket.get(DATA_WS_REGISTERED):
-        async_register_commands(hass)
-        bucket[DATA_WS_REGISTERED] = True
-    if not bucket.get(DATA_SERVICES_REGISTERED):
-        async_register_services(hass)
-        bucket[DATA_SERVICES_REGISTERED] = True
-
-    if bucket.get(DATA_FRONTEND) is None:
-        await frontend.async_register_static(hass)
-        # One source of the card (the newer of the integration's copy and a
-        # Dashboard download), followed while HA runs; the panel imports the
-        # same module.
-        bucket[DATA_FRONTEND] = await frontend.async_register(hass)
+    receipt = None
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        if bucket.get(DATA_FRONTEND) is None:
+            await frontend.async_register_static(hass)
+            # One source of the card (the newer of the integration's copy and a
+            # Dashboard download), followed while HA runs; the panel imports the
+            # same module. It undoes its own steps when it fails.
+            receipt = await frontend.async_register(hass)
+        # Last, so commands answer only once everything above is in place.
+        if DATA_WORKFLOW not in bucket:
+            bucket[DATA_WORKFLOW] = EncodingFixerWorkflow(hass, diagnostics)
+        if receipt is not None:
+            bucket[DATA_FRONTEND] = receipt
+    except BaseException:
+        await _async_undo_setup(hass, entry, receipt)
+        raise
     _LOGGER.debug("HA Encoding Fixer set up (entry_id=%s)", entry.entry_id)
     return True
+
+
+async def _async_undo_setup(
+    hass: HomeAssistant, entry: ConfigEntry, receipt: dict[str, Any] | None
+) -> None:
+    """Undo what a failed setup created; backups and earlier resources stay.
+
+    The card's HTTP view cannot be removed; its flag stays, so a retry does
+    not register it twice.
+    """
+    if receipt is not None:
+        await frontend.async_discard(hass, receipt)
+    # One by one: some platforms may never have been set up.
+    for platform in PLATFORMS:
+        try:
+            await hass.config_entries.async_unload_platforms(entry, [platform])
+        except ValueError:  # "Config entry was never loaded"
+            _LOGGER.debug("Encoding Fixer platform %s was not loaded", platform)
+        except Exception:  # noqa: BLE001 - the setup error is the one to report
+            _LOGGER.warning("Encoding Fixer cleanup after a failed setup was incomplete", exc_info=True)
+    hass.data[DOMAIN].pop(entry.entry_id, None)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -74,22 +108,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if key
         not in {
             DATA_FRONTEND,
-            DATA_SERVICES_REGISTERED,
-            DATA_WS_REGISTERED,
             DATA_WORKFLOW,
         }
     }
     if not loaded_entry_ids:
-        # WebSocket command registration is process-wide and intentionally
-        # remains deduplicated. Close first so already captured handlers drain
+        # Commands and the action stay registered (see async_setup) and answer
+        # not_loaded from here on. Close first so already captured handlers drain
         # before a later setup can create a workflow with an independent lock.
         service = bucket.get(DATA_WORKFLOW)
         if isinstance(service, EncodingFixerWorkflow):
             await service.async_close()
         if bucket.get(DATA_WORKFLOW) is service:
             bucket.pop(DATA_WORKFLOW, None)
-        if bucket.pop(DATA_SERVICES_REGISTERED, False):
-            async_unregister_services(hass)
         # Resources stay: unloading also happens on every reload.
         await frontend.async_unregister(hass, bucket.pop(DATA_FRONTEND, None))
         if entry.disabled_by is not None:

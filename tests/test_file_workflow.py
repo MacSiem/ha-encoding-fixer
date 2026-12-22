@@ -49,6 +49,7 @@ def _load_websocket_module():
     except ImportError:
         voluptuous = types.ModuleType("voluptuous")
         voluptuous.Required = lambda key: key
+        voluptuous.Optional = lambda key: key
         voluptuous.All = lambda *items: items[-1] if items else object()
         voluptuous.Length = lambda **_kwargs: object()
         voluptuous.Match = lambda pattern: pattern
@@ -241,7 +242,8 @@ class TransactionTests(unittest.TestCase):
             self.assertTrue((root / copied.backup_relative_path).is_file())
             self.assertEqual(
                 listed,
-                [{"backup_id": backup_id, "file_count": 1, "restorable": True}],
+                [{"backup_id": backup_id, "file_count": 1, "restorable": True,
+                  "files_only": False, "restorable_files": 1}],
             )
             self.assertNotIn("packages", json.dumps(listed))
             self.assertEqual(
@@ -764,7 +766,7 @@ class RuntimeBoundaryTests(unittest.TestCase):
                 self.assertFalse(close_task.done())
                 with self.assertRaisesRegex(
                     workflow.WorkflowError,
-                    "integration_unavailable",
+                    "not_loaded",
                 ):
                     await service.async_targets()
 
@@ -778,7 +780,7 @@ class RuntimeBoundaryTests(unittest.TestCase):
                 self.assertEqual(service._operations, {})
                 with self.assertRaisesRegex(
                     workflow.WorkflowError,
-                    "integration_unavailable",
+                    "not_loaded",
                 ):
                     await service.async_preview(connection, ["configuration"])
 
@@ -1027,9 +1029,9 @@ class _ExecutorHass(_Hass):
 
 
 class BackupRetentionTests(unittest.TestCase):
-    """Audit 2026-12-04 P2: keep only the newest repair backups."""
+    """Audit 2026-12-04 P2: repeated repairs of one file do not pile up copies."""
 
-    def test_twelve_applies_keep_at_most_ten_backup_directories(self) -> None:
+    def test_twelve_applies_of_one_file_keep_its_newest_copy_and_ten_more(self) -> None:
         websocket_module = _load_websocket_module()
         with tempfile.TemporaryDirectory() as root_name:
             root = Path(root_name)
@@ -1069,8 +1071,7 @@ class BackupRetentionTests(unittest.TestCase):
 
             asyncio.run(scenario())
             kept = sorted(path.name for path in (root / backup.BACKUP_DIR_NAME).iterdir())
-            self.assertLessEqual(len(kept), 10)
-            self.assertEqual(kept, sorted(backup_ids)[-10:])
+            self.assertEqual(kept, sorted(backup_ids)[-11:])
             self.assertEqual(target.read_text(encoding="utf-8"), "name: Włącznik 11\n")
 
     def test_prune_keeps_protected_and_unexpected_entries(self) -> None:
@@ -1093,16 +1094,18 @@ class BackupRetentionTests(unittest.TestCase):
 
             removed = backup.prune_backups(hass, 2, protected={ids[1]})
 
-            self.assertEqual(sorted(removed), [ids[2], ids[3]])
+            # ids[5] is the newest copy of the file, ids[4] and ids[3] are the
+            # two newest others.
+            self.assertEqual(removed, [ids[2]])
             remaining = sorted(path.name for path in backup_root.iterdir())
             self.assertEqual(
                 remaining,
-                sorted(["20261130-000000", "manual-folder", ids[0], ids[1], ids[4], ids[5]]),
+                sorted(["20261130-000000", "manual-folder", ids[0], ids[1], ids[3], ids[4], ids[5]]),
             )
             self.assertEqual((outside / "keep.yaml").read_text(), "x: 1\n")
             self.assertEqual(
                 [item["backup_id"] for item in backup.list_backups(hass)],
-                [ids[5], ids[4], ids[1], ids[0]],
+                [ids[5], ids[4], ids[3], ids[1], ids[0]],
             )
             with self.assertRaises(ValueError):
                 backup.prune_backups(hass, 0)

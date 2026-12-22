@@ -17,7 +17,7 @@ def latest_restorable_backup(hass: Any) -> datetime | None:
     try:
         entries = backup.list_backups(hass, _include_mtime=True)
         timestamps = [entry["_latest_mtime"] for entry in entries
-                      if entry["restorable"] and entry["_latest_mtime"] is not None]
+                      if (entry["restorable"] or entry["files_only"]) and entry["_latest_mtime"] is not None]
         return datetime.fromtimestamp(max(timestamps), UTC) if timestamps else None
     except (OSError, ValueError, OverflowError):
         return None

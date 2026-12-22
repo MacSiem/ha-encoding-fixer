@@ -51,6 +51,9 @@
     }
   },
   "exceptions": {
+    "not_loaded": {
+      "message": "Encoding Fixer is not loaded. Add or reload it in Settings → Devices & services."
+    },
     "invalid_target_selection": {
       "message": "Select at least one available target."
     },

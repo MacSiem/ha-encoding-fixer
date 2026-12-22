@@ -57,6 +57,7 @@ test('restore of scripts offers a translated reload', async () => {
     rollback_backup_id: '20261204-000004', restart_recommended: false, reload_domains: ['script'] }, 'pl');
   try {
     card._selectedBackup = '20261204-000003'; card._restoreConfirmed = true;
+    card._restoreSummary = { backupId: '20261204-000003', status: 'ready', preview_id: 'qa-restore-preview', files: 1, counts: { scripts: 1 } };
     await card._restore();
     assert.match(card.shadowRoot.textContent, /Przeładuj: Skrypty, aby użyć wyniku/);
     assert.ok(card.shadowRoot.querySelector('[data-action="reload"]'));
