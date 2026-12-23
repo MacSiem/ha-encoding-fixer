@@ -84,7 +84,7 @@ const lovelace = {
 const targets = [
   { target_id: 'configuration', available: true }, { target_id: 'automations', available: true },
   { target_id: 'scripts', available: true }, { target_id: 'scenes', available: true },
-  { target_id: 'packages', available: false }, { target_id: 'entity_registry', available: true },
+  { target_id: 'packages', available: true }, { target_id: 'entity_registry', available: true },
 ];
 let backups = [
   { backup_id: stamp(now - 2 * D - 5 * H), file_count: 2, restorable: true },
@@ -99,10 +99,19 @@ const findings = [
   { change_id: cid(3), target_id: 'automations', file_ref: 'Wd4Jm7Xe2Pa9', line: 14, kind: 'mojibake' },
   { change_id: cid(4), target_id: 'automations', file_ref: 'Wd4Jm7Xe2Pa9', line: 52, kind: 'mojibake' },
   { change_id: cid(5), target_id: 'scripts', file_ref: 'Gt8Yc5Lh1Uf6', line: 8, kind: 'mojibake' },
-  { change_id: cid(6), target_id: 'scenes', file_ref: 'Zr6Vb1Qk8Ns3', line: 23, kind: 'mojibake' },
-  { change_id: cid(7), target_id: 'scenes', file_ref: 'Zr6Vb1Qk8Ns3', line: 1, kind: 'bom' },
+  { change_id: cid(6), target_id: 'packages', file_ref: 'Zr6Vb1Qk8Ns3', file: 'packages/garden.yaml', line: 23, kind: 'mojibake' },
+  { change_id: cid(7), target_id: 'scenes', file_ref: 'Nx2Hd7Tq5Wb8', line: 1, kind: 'bom' },
 ];
 
+// Counts and advice as the integration gives them: findings are counted, a
+// changed package needs a restart, and the copy holds every changed file.
+const RELOAD = { automations: 'automation', scenes: 'scene', scripts: 'script' };
+let applied = [];
+const advice = (items) => {
+  const files = [...new Set(items.filter((f) => f.file_ref).map((f) => f.target_id))];
+  const reload = files.length > 0 && files.every((id) => RELOAD[id]);
+  return { restart_recommended: files.length > 0 && !reload, reload_domains: reload ? files.map((id) => RELOAD[id]).sort() : [] };
+};
 const delay = (v, ms = 120) => new Promise((r) => setTimeout(() => r(v), ms));
 async function callWS(msg) {
   const type = msg.type;
@@ -119,10 +128,13 @@ async function callWS(msg) {
     case 'ha_encoding_fixer/preview': return delay({ preview_id: 'pv-' + stamp(now), findings, total_findings: findings.length, truncated: false, completeness: 'complete' }, 400);
     case 'ha_encoding_fixer/apply': {
       const id = stamp(Date.now());
-      backups = [{ backup_id: id, file_count: 4, restorable: false, files_only: true, restorable_files: 3 }, ...backups];
-      return delay({ status: 'success', changed: msg.change_ids.length, backup_id: id, restart_recommended: false, reload_domains: ['automation', 'scene', 'script'], undo_seconds: 30 }, 500);
+      applied = findings.filter((f) => msg.change_ids.includes(f.change_id));
+      const files = new Set(applied.filter((f) => f.file_ref).map((f) => f.file_ref)).size;
+      const names = applied.some((f) => f.entity_ref);
+      backups = [{ backup_id: id, file_count: files + (names ? 1 : 0), restorable: !names, files_only: names && files > 0, restorable_files: files }, ...backups];
+      return delay({ status: 'success', changed: applied.length, backup_id: id, undo_seconds: 30, ...advice(applied) }, 500);
     }
-    case 'ha_encoding_fixer/undo': return delay({ status: 'success', undone: 8, restart_recommended: false, reload_domains: ['automation', 'scene', 'script'] });
+    case 'ha_encoding_fixer/undo': return delay({ status: 'success', undone: applied.length, ...advice(applied) });
     case 'ha_encoding_fixer/restore_preview': return delay({ schema_version: 1, preview_id: 'rp-' + msg.backup_id, backup_id: msg.backup_id, files: 2, counts: { automations: 1, scripts: 1 }, different: 1, missing: 0, entity_names: false });
     case 'ha_encoding_fixer/restore': return delay({ status: 'success', restored: 2, restart_recommended: false, reload_domains: ['automation'] });
   }

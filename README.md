@@ -12,10 +12,10 @@
 </p>
 <!-- /marketing-gallery -->
 
-Find and safely repair UTF-8/mojibake text in selected Home Assistant YAML
-files and entity-registry names. Encoding Fixer is local-only, administrator
-only, and uses a preview → confirm → backup → validate → apply → verify
-workflow.
+Finds and fixes broken characters, such as `Ã©` instead of `é` or `Å‚` instead
+of `ł`, in Home Assistant YAML files and entity names. It works only on your own
+Home Assistant and only for administrators. You check, look at what would change
+and confirm; a backup is made before every fix.
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.2+-blue.svg?logo=homeassistant)](https://www.home-assistant.io/) [![Version](https://img.shields.io/github/v/release/MacSiem/ha-encoding-fixer)](https://github.com/MacSiem/ha-encoding-fixer/releases) [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -45,16 +45,19 @@ outside Home Assistant's event loop.
 Every write follows the same contract:
 
 1. Generate a short-lived preview tied to the current administrator.
-2. Return only opaque change IDs, logical target IDs and line numbers.
-   Raw YAML lines, file paths and entity IDs are not returned. Entity names
-   (which Home Assistant shows to every user anyway) are returned as
-   "before → after" so the confirmation can give examples.
+2. Return to the administrator only opaque change IDs, logical target IDs, line
+   numbers and, for a file under `packages/`, its name inside the configuration
+   folder (otherwise you could not tell which file is meant). YAML lines and
+   entity IDs are not returned. Entity names (which Home Assistant shows to
+   every user anyway) are returned as "before → after".
 3. Re-check the exact source hash and selected change IDs.
 4. Validate the complete proposed write set before creating file backups.
 5. Back up every target before the first mutation.
 6. Check the YAML syntax of the proposed file with PyYAML, the parser Home
    Assistant uses. Tags such as `!secret` and `!include` are accepted but not
-   followed, so another broken file does not block the repair.
+   followed, so another broken file does not block the repair. The file is
+   read before and after: the structure, the keys and the type of every value
+   must stay the same, or the line is left alone.
 7. Atomically replace files, fsync them and verify readback.
 8. Roll back the complete changed set if any write or verification fails.
 
@@ -64,8 +67,11 @@ outside the repaired characters stays byte for byte: line ends, a missing last
 line end, comments and blank lines. If Home Assistant or the host stops in the
 middle of a write, every file is either completely old or completely new, and
 the copy made before is complete; a leftover `.encoding-fixer-….tmp` file can
-be deleted. A fix of several files that is cut off this way is not finished or
-undone by itself: create a new preview, or restore the dated copy. A hard link
+be deleted. A fix, undo or restore of several files that is cut off this way is not
+finished or undone by itself. A small note next to the backups
+(`ha_encoding_fixer_backups/.operation.json`) is checked at the next start, and
+Settings → System → Repairs then lists which files were written, which were not,
+and what to do. A hard link
 to a repaired file (for example in a snapshot folder) keeps the old content.
 
 If a mixed file/entity apply is cancelled while a filesystem write is still
@@ -89,9 +95,14 @@ workflow remains loaded; a restart or unload clears that retry history.
   backup IDs or operations.
 - Backup listings and the summary before a restore expose only timestamp IDs and
   counts per target, never file names, paths or contents.
-- Notifications, Repairs entries, sensor attributes and events can be seen by
-  every household member, so they never hold file names, entity names or text
-  from your files.
+- Notifications, sensor attributes and events can be seen by every household
+  member, so they never hold file names, entity names or text from your files.
+- One Repairs entry holds file names: the one about an interrupted fix, undo or
+  restore, because you need to know which files were written. It has names inside
+  the configuration folder only, never contents or entity names. Home Assistant
+  shows the Repairs page to administrators only, but a signed-in household
+  member with technical knowledge could read the entry through Home Assistant's
+  own interface for programs.
 - Client errors are generic; detailed diagnostics remain in local Home
   Assistant logs without configuration contents.
 - Non-administrators see an explanation and the card makes no privileged
@@ -110,26 +121,26 @@ workflow remains loaded; a restart or unload clears that retry history.
   diagnostic entity and enable it. Their states are available through Home
   Assistant to users with access to entity states and may be recorded according
   to your Recorder settings.
-- The last preview entity contains only the finding count and a `completeness`
+- `Fixes found` contains only the finding count and a `completeness`
   attribute (`complete`, `partial`, or `unknown`); before a preview its count
   is unknown. A `partial` count covers only the successfully scanned portion:
   it is not a clean bill of health, even when the count is zero. The aggregate
   count and completeness are stored locally and can survive a restart.
-- The last backup entity shows the timestamp of the latest eligible restorable
+- `Last backup that can be restored` shows the timestamp of the latest eligible restorable
   backup, based on file modification time; it is unknown if none is available
   or the inventory cannot be read.
-- The `Mojibake found` binary sensor is on when the last completed scan found
+- The `Broken characters found` binary sensor is on when the last completed scan found
   something to repair (see [Automations](#automations-scan-action-binary-sensor-and-event)).
 - None of these entities exposes paths, file contents,
   finding details or approval tokens. Creating or restoring a backup and applying
   fixes remain separate administrator-only operations requiring review.
 
 **Dane diagnostyczne:** trzy encje są domyślnie wyłączone. Włącz je w
-Ustawienia → Urządzenia oraz usługi → Encoding Fixer → encje. Ostatni podgląd
-pokazuje liczbę wyników i kompletność; `partial` oznacza tylko przebadaną część,
-więc również zero nie potwierdza poprawności całości. Ostatnia kopia pokazuje
-czas najnowszej kopii możliwej do przywrócenia; brak danych pozostaje nieznany.
-Czujnik binarny „Znaleziono błędy kodowania” jest włączony, gdy ostatnie
+Ustawienia → Urządzenia oraz usługi → Encoding Fixer → encje. „Znalezione poprawki”
+pokazują liczbę wyników i kompletność; `partial` oznacza tylko przebadaną część,
+więc również zero nie potwierdza poprawności całości. „Ostatnia kopia do przywrócenia”
+pokazuje czas najnowszej takiej kopii; brak danych pozostaje nieznany.
+Czujnik binarny „Znaleziono krzaczki w tekstach” jest włączony, gdy ostatnie
 skanowanie znalazło coś do naprawy.
 Agregat jest zapisywany lokalnie, a stany mogą trafić do Recorder. Encje nie
 zawierają ścieżek ani treści plików i nie uruchamiają naprawy.
@@ -137,28 +148,48 @@ zawierają ścieżek ani treści plików i nie uruchamiają naprawy.
 ## What it detects
 
 - Common UTF-8 text decoded as Latin-1, Windows-1252 or Windows-1250.
-- A UTF-8 BOM at the beginning of an allowlisted YAML file.
-- Text broken this way twice, or only in part.
-- Python-style Unicode escape literals such as `\U0001F512`, except where they
-  are already correct: in double-quoted YAML text and in templates.
+- An invisible mark (UTF-8 BOM) at the beginning of a checked YAML file.
+- Text broken this way twice.
+- Python-style Unicode escapes such as `\U0001F512` in otherwise plain text,
+  except where they are already correct: in double-quoted YAML text, in
+  templates and in patterns such as `[\u0104-\u017c]`.
 
-Detection is deliberately conservative: a line or name is offered only when the
-result is the complete original text. It is left as it is when a character was
-lost (for example text cut off in the middle), when it could just as well be
-correct text (a single `Ä…` or `„Ä“`), and in alphabets that cannot be told apart
-reliably, such as Hebrew and Arabic. Some broken text therefore stays and has to
-be corrected by hand.
+**When in doubt, the line stays as it is.** Leaving broken text is better than
+changing correct text. A fix is offered only when every broken character in the
+line or name can be read back with certainty and nothing broken is left over.
+These stay unchanged and have to be corrected by hand:
 
-**Co wykrywa:** poprawka pojawia się tylko wtedy, gdy wynik jest pełnym
-oryginalnym tekstem. Gdy znak przepadł albo tekst może być poprawny, wiersz lub
-nazwa zostaje bez zmian i trzeba je poprawić ręcznie.
+- a line that mixes broken and correct accented letters, or where a character
+  was lost (for example text cut off in the middle);
+- a letter that could just as well be correct: `LUMINĂ BAIE` or `MANHÃ CEDO`
+  with a no-break space, a single `Ä…`, `„Ä“`, and many words in capitals such
+  as a broken `KÖLN`;
+- a single broken letter or sign standing alone, and broken text quoted as an example
+  inside a correct sentence;
+- alphabets that cannot be told apart reliably, such as Hebrew and Arabic.
+
+How much that is: in a test with short texts in 24 European languages, 89% of
+the texts broken once and 74% of those broken twice were restored exactly. None
+of the 720,000 correct texts in the same test was changed. In real files the
+share can differ.
+
+**Co wykrywa:** poprawka pojawia się tylko wtedy, gdy każdy zepsuty znak w
+wierszu lub nazwie da się odczytać na pewno i nie zostaje żaden krzaczek. Przy
+każdej wątpliwości cały wiersz zostaje bez zmian: gdy obok krzaczków są
+poprawne polskie litery, gdy znak przepadł, gdy tekst może być poprawny
+(np. `LUMINĂ BAIE` z twardą spacją, wiele słów pisanych wielkimi literami) albo
+gdy krzaczek jest pojedynczy lub zacytowany. Takie miejsca popraw ręcznie. W
+teście na krótkich tekstach w 24 językach europejskich wróciło dokładnie 89%
+tekstów zepsutych raz i 74% zepsutych dwa razy, a żaden z 720 tysięcy poprawnych
+tekstów się nie zmienił.
 
 ## Screenshots
 
-With the integration, the card and the sidebar panel show a redacted preview
-with backup, repair and restore:
+With the integration, the card and the sidebar panel show what can be fixed, with
+backup, repair and restore. The images in this section show version 6.4.0; the
+wording has become simpler since, and the images at the top show 6.4.2.
 
-![Encoding Fixer 6.4.0 with the integration: redacted preview, light theme](docs/screenshots/card-integration-640-en-light.png)
+![Encoding Fixer 6.4.0 with the integration: results of a check, light theme](docs/screenshots/card-integration-640-en-light.png)
 
 The card on its own (a Dashboard download without the integration) checks names
 read-only and shows each fix as "before → after", with the note about the
@@ -177,21 +208,20 @@ All names are synthetic. See [capture provenance](docs/screenshots/README.md).
    an administrator, or add the card to a dashboard (Edit dashboard → Add card →
    **Encoding Fixer**; YAML: `type: custom:ha-encoding-fixer`). Household
    (non-admin) users see only a notice.
-2. **Scan.** Choose the allowlisted targets (configuration, automations,
-   scripts, scenes, packages, entity registry) and press **Create preview**.
-3. **Preview.** Review the redacted findings (use **Select all** or tick single
-   findings). Nothing is written at this stage.
-4. **Repair.** Tick "I reviewed N selected findings and want to fix them." and
-   press **Apply selected fixes: N**. A dated copy of exactly what changes is
-   kept first, the result is validated and then applied.
-5. **Undo.** Right after the repair the card shows **Undo (30 s)**. One tap puts
+2. **Check.** Choose what to check (configuration, automations, scripts, scenes,
+   packages, entity names) and press **Check**. This changes nothing.
+3. **Look at the results.** Use **Select all** or tick single places. A file
+   shows its kind and line, under `packages/` also its name; an entity name shows
+   before → after.
+4. **Fix.** Tick "I want to fix N places." and press **Fix N places**. A dated
+   copy of exactly what changes is kept first, the result is checked and then
+   written.
+5. **Undo.** Right after the fix the card shows **Undo (30 s)**. One tap puts
    back the previous file bytes exactly and the exact previous entity names,
    all or nothing. Later (after 30 seconds, or after a restart) open
-   **Recovery**, pick the dated copy, read what it would change, tick the
-   confirmation and press **Restore selected backup**. From a copy that also
-   holds entity names only the files come back; entity names cannot be restored
-   that way,
-   so rename them by hand.
+   **Backups**, pick the dated copy, read what it would change, tick the
+   confirmation and press **Restore this backup**. From a copy that also
+   holds entity names only the files come back; correct the names by hand.
 
 ## Installation
 
@@ -200,7 +230,7 @@ Requires Home Assistant 2025.2 or newer.
 **New installation.** In HACS, download **Encoding Fixer**. When HACS lists it
 as an **Integration**, restart Home Assistant and add **Encoding Fixer** in
 Settings → Devices & services. (Where HACS lists it as a **Dashboard**, the card
-is ready after a browser reload; previews, repairs and backups need the
+is ready after a browser reload; checking files, repairs and backups need the
 integration, see [Move to the integration](#move-to-the-integration).) If HACS does not list it, add
 `https://github.com/MacSiem/ha-encoding-fixer` under HACS → menu → Custom
 repositories as an **Integration** first. Open **Encoding Fixer** in the sidebar
@@ -215,7 +245,7 @@ copy the folder `custom_components/ha_encoding_fixer` to
 
 - **Installed earlier from HACS as a Dashboard (card only, up to 4.1)?** That
   entry keeps working and keeps getting updates in HACS as before. Since 5.0
-  the card does its previews, repairs and backups through the integration. On
+  the card does its checks, repairs and backups through the integration. On
   its own (since 6.4) an administrator can check entity, device and area names,
   dashboard resources and the titles in storage dashboards read-only and see
   each fix as "before → after"; the card changes nothing. Administrators also
@@ -274,12 +304,12 @@ under *Installation* instead of steps 1–2; the Dashboard entry can then stay.
 **Nowa instalacja.** W HACS pobierz **Encoding Fixer**. Gdy HACS pokazuje go
 jako **Integration**, uruchom Home Assistant ponownie i dodaj **Encoding Fixer**
 w Ustawienia → Urządzenia oraz usługi. (Tam, gdzie HACS pokazuje go jako
-**Dashboard**, karta jest gotowa po odświeżeniu przeglądarki; podgląd, naprawy i
+**Dashboard**, karta jest gotowa po odświeżeniu przeglądarki; sprawdzanie plików, naprawy i
 kopie zapasowe wymagają integracji, patrz
 [Przejście na integrację](#przejście-na-integrację).)
 
 - **Instalacja z HACS jako Dashboard (sama karta, do 4.1)?** Ten wpis działa
-  dalej i jak dotąd dostaje aktualizacje w HACS. Od 5.0 karta wykonuje podgląd,
+  dalej i jak dotąd dostaje aktualizacje w HACS. Od 5.0 karta wykonuje sprawdzanie,
   naprawy i kopie zapasowe przez integrację. Bez niej (od 6.4) administrator
   może sprawdzić tylko do odczytu nazwy encji, urządzeń i obszarów, zasoby
   pulpitów i tytuły w pulpitach zapisanych w Home Assistant i zobaczyć
@@ -355,23 +385,23 @@ bundled card is revalidated on each load.
 The optional one-line support link appears only for administrators. Set
 `show_support: false` in the card configuration to hide it; dismissing it is
 remembered in this browser. The visual editor also offers an initial section:
-`targets`, `review`, or `recovery`. With no `default_tab`, the existing view
+`targets` (What to check), `review` (What to fix) or `recovery` (Backups). With no `default_tab`, the existing view
 shows all sections. Choosing a section adds navigation; it does not start a
-preview, repair, or restore.
+check, fix or restore.
 
-Edytor wizualny pozwala wybrać sekcję początkową: cele, podgląd lub
-odzyskiwanie. Bez `default_tab` wszystkie sekcje pozostają widoczne jak
-wcześniej. Wybór sekcji dodaje nawigację i nie uruchamia podglądu, naprawy
+Edytor wizualny pozwala wybrać sekcję początkową: „Co sprawdzić”, „Co naprawić”
+lub „Kopie zapasowe”. Bez `default_tab` wszystkie sekcje pozostają widoczne jak
+wcześniej. Wybór sekcji dodaje nawigację i nie uruchamia sprawdzania, naprawy
 ani przywracania.
 
 ## Automations: scan action, binary sensor and event
 
-Automations can check for mojibake without opening the card. Repairs are
+Automations can check for broken characters without opening the card. Repairs are
 never automated: fixes are applied only in the card, after review and
 confirmation.
 
-**Action `ha_encoding_fixer.scan`** runs the same read-only scan as the
-card's preview. It changes nothing, creates no backup and stores no preview
+**Action `ha_encoding_fixer.scan`** runs the same check as the
+card. It changes nothing, creates no backup and stores no preview
 that could later be applied. The optional `targets` field limits the scan
 (`configuration`, `automations`, `scripts`, `scenes`, `packages`,
 `entity_registry`); without it everything is scanned. When a user calls it,
@@ -383,21 +413,21 @@ A call without a user (an automation or script) gets the same answer with file a
 With `response_variable` it returns:
 
 - `found`, `total_findings`, `counts` (findings per target) and `kinds`
-  (`mojibake`, `bom`);
+  (`mojibake` for broken characters, `bom` for the invisible mark);
 - `locations`: up to 100 entries with `file` (relative to the configuration
   folder) and `line`, or `entity_id` for an entity-registry name, and
   `locations_truncated` when there are more;
 - `scanned_files`, `completeness` (`complete` or `partial`),
   `skipped_targets` and `errors`.
 
-It never returns file contents, YAML lines or entity names. Unlike the card's
-preview, the response does contain file names and entity IDs, and automation
+It never returns file contents, YAML lines or entity names. Unlike the card,
+the response contains the names of all files with findings and entity IDs, and automation
 traces store response variables, so keep that in mind before sending the
 locations to a notification service.
 
-**Binary sensor `Mojibake found`** (diagnostic, disabled by default) is on when
+**Binary sensor `Broken characters found`** (diagnostic, disabled by default) is on when
 the last completed scan found something to repair, off when it found nothing,
-and unknown before the first scan. Both the action and a preview in the card
+and unknown before the first scan. Both the action and a check in the card
 count as a scan, and the state covers only the targets that scan included.
 After you apply fixes in the card it stays on until the next scan.
 
@@ -432,11 +462,11 @@ Example: scan every Sunday night and notify when something is found.
 ```
 
 **Automatyzacje:** akcja `ha_encoding_fixer.scan` uruchamia to samo skanowanie
-bez zapisu co podgląd w karcie i zwraca liczby oraz do 100 miejsc (plik i
+bez zapisu co przycisk Sprawdź w karcie i zwraca liczby oraz do 100 miejsc (plik i
 wiersz albo identyfikator encji), nigdy treść plików. Wywołanie przez
-użytkownika wymaga administratora. Czujnik binarny „Znaleziono błędy
-kodowania” (domyślnie wyłączony) i zdarzenie `ha_encoding_fixer_scan_completed`
-(tylko liczby) aktualizują się po każdym skanowaniu, także po podglądzie w
+użytkownika wymaga administratora. Czujnik binarny „Znaleziono krzaczki
+w tekstach” (domyślnie wyłączony) i zdarzenie `ha_encoding_fixer_scan_completed`
+(tylko liczby) aktualizują się po każdym skanowaniu, także po sprawdzeniu w
 karcie. Naprawa odbywa się wyłącznie w karcie.
 
 ## Backups and restore
@@ -448,7 +478,8 @@ only the backup ID, not its filesystem path or contents.
 Restore accepts only a server-issued timestamp ID. It rejects backup contents
 outside the same fixed allowlist, creates a rollback backup of the current
 files first, restores all selected backup contents as one operation and
-verifies the bytes. If restore fails, it attempts to restore the complete
+verifies the bytes. A folder under `packages/` that was deleted since is created
+again. If restore fails, it attempts to restore the complete
 pre-restore state.
 
 When you pick a copy, the card first shows what restoring it would do: how many
@@ -466,9 +497,9 @@ Entity-registry fixes are made and rolled back through Home Assistant's
 entity-registry API. Their backing-store backup is deliberately **not**
 restored by the card while Home Assistant is running, because the in-memory
 registry could overwrite it. A copy that holds files and entity names is marked
-"files only, without entity names": the card restores its files with the same
+"without entity names": the card restores its files with the same
 checks as any other copy and leaves entity names as they are. A copy of entity
-names alone is marked as offline-recovery-only and should be used only with Home
+names alone is marked "cannot be restored here" and should be used only with Home
 Assistant stopped.
 
 ### How many copies are kept
@@ -477,9 +508,13 @@ After each successful fix or restore, Encoding Fixer removes old copies by these
 rules:
 
 - The newest copy of every file always stays, however old it is. So does the
-  newest copy of every entity name that was broken when the copy was made. A
+  newest copy of every entity name that a fix may have replaced, also by an
+  earlier version. A
   copy of several files stays as long as it is the newest one of any of them.
 - Of all other copies, the 10 newest stay and older ones are removed.
+- Copies are ordered by the date in their name. If the clock of the host went
+  back, a new copy gets a date just after the newest existing one, so the newest
+  copy is never taken for an old one.
 - The copies used by the operation that just finished are always kept.
 - A copy that cannot be read, is empty or is not UTF-8 text (for the entity
   registry: not a readable registry) does not count as a newer copy of anything, so it never causes another copy to be removed. A directory
@@ -487,7 +522,7 @@ rules:
   example a symlink or a file you added) is never removed automatically.
 
 The number of copies therefore stops growing at 10 plus one for every different
-file ever copied and every different entity whose name was broken in a copy;
+file ever copied and every different entity name a fix may have replaced;
 repairing the same file again and again does not add more. Damaged copies and directories with
 other content come on top of that. There is no fixed limit in megabytes: the
 only copy of a file is never removed to save space. To free space, delete old
@@ -495,12 +530,12 @@ dated folders in `ha_encoding_fixer_backups` in the configuration folder
 yourself.
 
 **Ile kopii zostaje:** najnowsza kopia każdego pliku zostaje zawsze, bez względu
-na wiek, tak samo najnowsza kopia każdej nazwy encji, która była błędna w chwili
-jej tworzenia. Kopia kilku plików zostaje, dopóki jest najnowszą kopią choć
+na wiek, tak samo najnowsza kopia każdej nazwy encji, którą naprawa mogła zmienić (także
+we wcześniejszej wersji). Kopia kilku plików zostaje, dopóki jest najnowszą kopią choć
 jednego z nich. Z pozostałych kopii zostaje 10 najnowszych. Kopia nieczytelna,
 pusta lub uszkodzona nigdy nie powoduje usunięcia innej. Liczba kopii przestaje
-więc rosnąć na 10 plus po jednej na każdy różny skopiowany plik i każdą encję,
-której nazwa była w kopii błędna (ponad to zostają kopie uszkodzone i katalogi z
+więc rosnąć na 10 plus po jednej na każdy różny skopiowany plik i każdą nazwę
+encji, którą naprawa mogła zmienić (ponad to zostają kopie uszkodzone i katalogi z
 inną zawartością). Limitu w megabajtach nie ma; stare katalogi z datą w
 `ha_encoding_fixer_backups` możesz usunąć ręcznie.
 **Przywracanie:** po wybraniu kopii karta pokazuje, co się zmieni, i przywraca
@@ -516,7 +551,7 @@ storage encryption or retention policy.
 ## Confirmation, Undo and Repairs
 
 Before a fix, the card says in words what will change: how many items of which
-kind (for example "Automations: 2 lines, Entity registry: 2 names"), up to three
+kind (for example "Automations: 2 lines, Entity names: 2 names"), up to three
 examples "before → after" for entity names (file lines stay on the Home
 Assistant host), and that a dated copy of exactly what changes is kept before
 anything is written.
@@ -529,15 +564,21 @@ changed in the meantime, nothing is undone and the card says so. Only the
 administrator who made the fix can undo it, and only the latest fix. A restart
 or reload of the integration ends the Undo window.
 
-After those 30 seconds, files come back with **Restore** under Recovery from the
+After those 30 seconds, files come back with **Restore this backup** under **Backups** from the
 same dated copy (see [How many copies are kept](#how-many-copies-are-kept)). Entity names have no later
 live restore: rename them by hand, or use the registry copy with Home Assistant
 stopped.
 
-Encoding Fixer adds a Repairs entry only when you have to act: when an
-automatic rollback after a failed fix, undo or restore could not be verified.
-The entry says what happened and what to do (restore the named dated copy,
-then restart). It disappears after the next successful restore.
+Encoding Fixer adds a Repairs entry only when you have to act:
+
+- when putting everything back after a failed fix, undo or restore could not be
+  verified. The entry says what happened and what to do (restore the named copy,
+  which was made right before the change, then restart). It disappears after the
+  next successful restore.
+- when Home Assistant was stopped while several files or names were being
+  written. The entry lists the files that were written and those that were not,
+  says how many entity names were part of it and what to do. It disappears after
+  the next successful fix or restore.
 
 **Cofnij i potwierdzenie:** przed naprawą karta opisuje słowami, co się zmieni
 (ile elementów i jakiego rodzaju, do trzech przykładów „przed → po” dla nazw
@@ -546,9 +587,11 @@ datą dokładnie tego, co się zmienia. Przez 30 sekund po naprawie karta pokazu
 **Cofnij**: jedno naciśnięcie to jedno żądanie, a integracja przywraca
 dokładnie poprzednie bajty plików i nazwy encji – wszystko albo nic. Jeśli plik
 lub nazwa zmieniły się po naprawie, nic nie jest cofane. Później pliki
-przywrócisz w sekcji Odzyskiwanie z tej samej kopii; nazwy encji zmień ręcznie.
+przywrócisz w sekcji Kopie zapasowe z tej samej kopii; nazwy encji zmień ręcznie.
 Wpis w Ustawienia → System → Problemy pojawia się tylko wtedy, gdy nie udało się potwierdzić
-automatycznego cofnięcia – mówi, co się stało i co zrobić.
+automatycznego cofnięcia albo gdy Home Assistant zatrzymał się w trakcie zapisu
+kilku plików lub nazw. Mówi, co się stało (w drugim przypadku: które pliki
+zapisano, a których nie) i co zrobić.
 
 ## Rolling back an integration update
 
@@ -570,11 +613,11 @@ and is not equivalent to this recovery procedure.
 
 - The integration repairs encoding artifacts; it does not decide whether a
   configuration value is semantically correct.
-- A partial preview is labelled clearly. Unavailable, unsafe, oversized,
+- A check that could not read everything says so clearly. Unavailable, unsafe, oversized,
   binary or invalid UTF-8 targets are not modified.
-- One operation applies at most 2000 findings. A larger preview offers the
-  first 2000 and says how many were found; apply them, then create a new
-  preview for the rest.
+- One fix covers at most 2000 places. A larger result offers the
+  first 2000 and says how many were found; fix them, then check again for the
+  rest.
 - If automatic rollback cannot be verified, stop and inspect the local Home
   Assistant logs and the timestamped backup before retrying.
 - With a Dashboard entry and the integration installed side by side, the newer
