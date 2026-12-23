@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Encoding Fixer",
-        "description": "Set up Encoding Fixer. No options are required. Three diagnostic entities are disabled by default for privacy. If enabled, the preview count and completeness, whether the last scan found mojibake, and the backup time are visible to Home Assistant users and may be recorded."
+        "description": "Set up Encoding Fixer. No options are required. The integration finds and repairs broken characters (Ã© instead of é) in configuration files and entity names. Three extra entities are disabled by default. Once enabled, every Home Assistant user can see how many fixes were found, whether everything was checked, and when the last backup was made. This may also be kept in the history."
       }
     },
     "abort": {
@@ -14,26 +14,26 @@
   "entity": {
     "binary_sensor": {
       "mojibake_found": {
-        "name": "Mojibake found"
+        "name": "Broken characters found"
       }
     },
     "sensor": {
       "last_preview": {
-        "name": "Last preview proposals"
+        "name": "Fixes found"
       },
       "last_backup": {
-        "name": "Last restorable backup"
+        "name": "Last backup that can be restored"
       }
     }
   },
   "services": {
     "scan": {
-      "name": "Scan for mojibake",
-      "description": "Runs the same read-only scan as the card's preview and returns counts and locations (file and line, or entity ID) without file contents. Nothing is changed: fixes are applied only in the card. Requires an administrator when called by a user.",
+      "name": "Find broken characters",
+      "description": "Checks the same as the button in the card and says how many broken characters (Ã© instead of é) were found and where: file and line, or entity. File contents are not returned. Nothing is changed; repairs are made only in the card. An administrator or an automation can run this.",
       "fields": {
         "targets": {
-          "name": "Targets",
-          "description": "What to scan. Leave empty to scan everything."
+          "name": "What to check",
+          "description": "Leave empty to check everything."
         }
       }
     }
@@ -46,7 +46,7 @@
         "scripts": "Scripts",
         "scenes": "Scenes",
         "packages": "Packages",
-        "entity_registry": "Entity registry"
+        "entity_registry": "Entity names"
       }
     }
   },
@@ -55,16 +55,24 @@
       "message": "Encoding Fixer is not loaded. Add or reload it in Settings → Devices & services."
     },
     "invalid_target_selection": {
-      "message": "Select at least one available target."
+      "message": "Select at least one place to check."
     },
     "scan_failed": {
-      "message": "The scan could not be completed safely. Check the Home Assistant log and try again."
+      "message": "Not everything could be checked. Look at the Home Assistant log and try again."
     }
   },
   "issues": {
+    "interrupted_fix": {
+      "title": "Encoding Fixer: a fix was interrupted",
+      "description": "Home Assistant was stopped while broken characters were being fixed. Every file is whole, but not all of them were fixed.\n\nFixed:\n{done}\n\nNot fixed:\n{left}\n\nEntity names selected in the same fix: {names}. They may not have been saved either.\n\nWhat to do: open Encoding Fixer, check again and fix the rest. If you would rather go back to how it was before the fix, restore the backup {backup_id} under Backups.\n\nThis message disappears after the next successful fix or restore."
+    },
+    "interrupted_restore": {
+      "title": "Encoding Fixer: a restore was interrupted",
+      "description": "Home Assistant was stopped while a fix was being undone or a backup restored. Every file is whole, but not all of them are back to the version from the backup.\n\nRestored:\n{done}\n\nNot restored:\n{left}\n\nEntity names in the same operation: {names}. They may not have been saved either.\n\nWhat to do: open Encoding Fixer and restore the backup {backup_id} under Backups. All of its files then come back. Correct entity names by hand.\n\nThis message disappears after the next successful restore or fix."
+    },
     "rollback_failed": {
-      "title": "Encoding Fixer could not confirm an automatic rollback",
-      "description": "A fix, an undo or a restore failed, and Encoding Fixer could not confirm that every file and name went back to its previous value. Some configuration files or entity names may now be partly changed.\n\nWhat to do: open Encoding Fixer, go to Recovery and restore the backup {backup_id} (the dated copy taken before the change). Entity names in that backup can only be put back with Home Assistant stopped, or rename them by hand. Then restart Home Assistant. Details without file contents are in the Home Assistant log. This message disappears after a successful restore; you can also ignore it once you have checked your configuration."
+      "title": "Encoding Fixer: some files may be only partly changed",
+      "description": "Something went wrong during a fix, an undo or a restore. Encoding Fixer tried to put everything back, but could not make sure that it worked. Some configuration files or entity names may be changed and others not.\n\nWhat to do: open Encoding Fixer, go to Backups and restore the backup {backup_id}. It was made right before the change. Correct entity names by hand. Then restart Home Assistant.\n\nThis message disappears after a successful restore. You can also ignore it if your configuration is fine."
     }
   }
 }

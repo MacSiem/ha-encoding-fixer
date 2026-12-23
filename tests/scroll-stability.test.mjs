@@ -45,12 +45,12 @@ for (const source of sources) {
       assert.equal(card.shadowRoot.querySelector('[data-confirm]').checked, false, 'changing the selection clears the confirmation');
       const apply = card.shadowRoot.querySelector('[data-action=apply]');
       assert.equal(apply.disabled, true);
-      assert.equal(apply.textContent, 'Apply selected fixes: 59');
-      assert.match(card.shadowRoot.querySelector('[data-confirm]').parentElement.textContent, /I reviewed 59 selected findings/);
+      assert.equal(apply.textContent, 'Fix 59 places');
+      assert.match(card.shadowRoot.querySelector('[data-confirm]').parentElement.textContent, /I want to fix 59 places/);
       card.shadowRoot.querySelector('[data-action=select-all]').click();
       assert.equal(card.shadowRoot.querySelector('.findings'), list);
       assert.equal(box.checked, true);
-      assert.equal(card.shadowRoot.querySelector('[data-action=apply]').textContent, 'Apply selected fixes: 60');
+      assert.equal(card.shadowRoot.querySelector('[data-action=apply]').textContent, 'Fix 60 places');
     } finally { dom.window.close(); }
   });
 
@@ -112,7 +112,7 @@ for (const source of sources) {
       assert.equal(editor.style.colorScheme, 'dark');
       assert.equal(select.value, 'recovery');
       editor.hass = {language: 'pl', themes};
-      assert.equal(editor.shadowRoot.querySelector('[data-section-label]').textContent, 'Sekcja początkowa');
+      assert.equal(editor.shadowRoot.querySelector('[data-section-label]').textContent, 'Co pokazać');
     } finally { dom.window.close(); }
   });
 

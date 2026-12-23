@@ -29,6 +29,8 @@ except ImportError:  # pragma: no cover - direct pure-test import
     scanner = None
 
 ENTITY_REGISTRY_PATH = ".storage/core.entity_registry"
+# Present only while several files are being written, or after a stop in between.
+_OPERATION_PATH = f"{BACKUP_DIR_NAME}/.operation.json"
 BACKUP_ID_RE = re.compile(r"^\d{8}-\d{6}$")
 FIXED_ALLOWLIST = {
     "configuration.yaml",
@@ -47,7 +49,14 @@ EXCLUDED_PACKAGE_DIRS = {
 
 
 class RollbackIncomplete(OSError):
-    """A failed restore whose own rollback could not be verified."""
+    """A failed restore whose own rollback could not be verified.
+
+    ``backup_id`` is the copy of the files as they were before the restore.
+    """
+
+    def __init__(self, backup_id: str) -> None:
+        super().__init__("restore failed and rollback was incomplete")
+        self.backup_id = backup_id
 
 
 class RestoreStale(OSError):
@@ -134,8 +143,14 @@ def _target_path(hass: Any, relative_path: str) -> Path:
     return Path(hass.config.path(validate_relative_path(relative_path)))
 
 
-def _assert_no_symlink_path(root: Path, relative_path: str, *, regular: bool) -> Path:
-    """Return a contained path and reject symlinks in every existing component."""
+def _assert_no_symlink_path(
+    root: Path, relative_path: str, *, regular: bool, missing_parent: bool = False
+) -> Path:
+    """Return a contained path and reject symlinks in every existing component.
+
+    With ``missing_parent`` a folder that no longer exists is accepted; nothing
+    is created here.
+    """
     resolved_root = root.resolve(strict=True)
     current = resolved_root
     parts = PurePosixPath(validate_relative_path(relative_path)).parts
@@ -145,6 +160,8 @@ def _assert_no_symlink_path(root: Path, relative_path: str, *, regular: bool) ->
             info = current.lstat()
         except FileNotFoundError:
             if index != len(parts) - 1:
+                if missing_parent:
+                    return current.joinpath(*parts[index + 1 :])
                 raise
             break
         if stat.S_ISLNK(info.st_mode):
@@ -159,8 +176,15 @@ def _assert_no_symlink_path(root: Path, relative_path: str, *, regular: bool) ->
     return current
 
 
-def _ensure_safe_parent(root: Path, relative_path: str) -> Path:
-    """Create missing parent directories without traversing symlinks."""
+def _ensure_safe_parent(
+    root: Path, relative_path: str, created: list[Path] | None = None
+) -> Path:
+    """Create missing parent directories without traversing symlinks.
+
+    Folders are private to Home Assistant; with ``created`` they are folders of
+    the configuration itself: they get the rights of the folder around them and
+    are added to the list.
+    """
     resolved_root = root.resolve(strict=True)
     parts = PurePosixPath(validate_relative_path(relative_path)).parts[:-1]
     current = resolved_root
@@ -170,6 +194,10 @@ def _ensure_safe_parent(root: Path, relative_path: str) -> Path:
             info = current.lstat()
         except FileNotFoundError:
             current.mkdir(mode=0o700)
+            if created is not None:
+                created.append(current)
+                current.chmod(stat.S_IMODE(current.parent.lstat().st_mode))
+                _copy_owner(current.parent, current)
             _fsync_directory(current.parent)
             info = current.lstat()
         if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
@@ -309,6 +337,15 @@ def create_backup_dir(hass: Any, now: datetime | None = None) -> str:
     if stat.S_ISLNK(parent_info.st_mode) or not stat.S_ISDIR(parent_info.st_mode):
         raise OSError("unsafe backup root")
     base_time = now or datetime.now()
+    # The dates order the copies, so a clock that went back (also the end of
+    # summer time) must not make the newest copy look like an old one.
+    for entry in backup_parent.iterdir():
+        if BACKUP_ID_RE.match(entry.name):
+            try:
+                taken = datetime.strptime(entry.name, "%Y%m%d-%H%M%S")
+                base_time = max(base_time, taken + timedelta(seconds=1))
+            except (ValueError, OverflowError):
+                continue
     for offset in range(0, 120):
         backup_id = format_backup_id(base_time + timedelta(seconds=offset))
         backup_root = backup_parent / backup_id
@@ -357,6 +394,74 @@ def copy_file_to_backup(
         relative_path=safe_relative_path,
         backup_relative_path=str(destination.relative_to(config_root)),
     )
+
+
+def begin_operation(
+    hass: Any,
+    action: str,
+    backup_id: str,
+    files: dict[str, tuple[bytes, int]],
+    names: int = 0,
+) -> None:
+    """Leave a note that several files are about to be written.
+
+    ``files`` maps each path to what it will hold. The note is removed by
+    ``end_operation``; one found at start-up means Home Assistant was stopped
+    in between.
+    """
+    config_root = _config_root(hass)
+    (config_root / BACKUP_DIR_NAME).mkdir(mode=0o700, exist_ok=True)
+    marker = _assert_no_symlink_path(config_root, _OPERATION_PATH, regular=True)
+    note = {
+        "action": action,
+        "backup_id": backup_id,
+        "files": {path: _digest(content) for path, content in files.items()},
+        "names": names,
+    }
+    _atomic_write(marker, json.dumps(note).encode(), 0o600)
+
+
+def end_operation(hass: Any) -> None:
+    """Remove the note of a finished operation."""
+    marker = _assert_no_symlink_path(_config_root(hass), _OPERATION_PATH, regular=True)
+    marker.unlink(missing_ok=True)
+    _fsync_directory(marker.parent)
+
+
+def interrupted_operation(hass: Any) -> dict[str, Any] | None:
+    """Say which files an interrupted operation wrote and which it did not.
+
+    ``None`` when nothing was interrupted, or when either no file or every file
+    was written.
+    """
+    try:
+        note = json.loads(read_config_file(hass, _OPERATION_PATH)[0])
+        backup_id = str(note["backup_id"])
+        if not BACKUP_ID_RE.match(backup_id):
+            raise ValueError("invalid backup id")
+        written: dict[bool, list[str]] = {True: [], False: []}
+        for path, digest in sorted(note["files"].items()):
+            path = validate_restore_content_path(path)
+            try:
+                current = _digest(read_config_file(hass, path))
+            except OSError:
+                current = None
+            written[current == digest].append(path)
+        names = int(note["names"])
+        action = str(note["action"])
+    except FileNotFoundError:
+        return None
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return None
+    if not names and not (written[True] and written[False]):
+        return None
+    return {
+        "action": action,
+        "backup_id": backup_id,
+        "done": written[True],
+        "left": written[False],
+        "names": names,
+    }
 
 
 def restore_file_from_backup(
@@ -534,7 +639,7 @@ def _removable_backup_tree(directory: Path) -> list[Path] | None:
 
 
 def _broken_registry_names(raw: bytes) -> set[str] | None:
-    """Return a key per entity whose broken name this registry copy preserves.
+    """Return a key per entity whose name a repair may have replaced.
 
     ``None`` when the copy cannot be read as an entity registry.
     """
@@ -545,10 +650,9 @@ def _broken_registry_names(raw: bytes) -> set[str] | None:
         keys: set[str] = set()
         for entity in entities:
             name = entity.get("name")
-            if not isinstance(name, str) or (name.isascii() and "\\" not in name):
-                continue
-            detected = scanner.detect_mojibake(name)
-            if detected and not detected["uncertain"] and detected["fixed"] != name:
+            # Also names that only an earlier version took for broken ones: this
+            # copy may hold the only correct spelling.
+            if isinstance(name, str) and scanner.may_be_broken(name):
                 keys.add(f"name:{entity.get('id') or entity['entity_id']}")
         return keys
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
@@ -721,6 +825,7 @@ def _plan_restore(
                 config_root,
                 relative_path,
                 regular=False,
+                missing_parent=True,
             )
             original = _read_regular(target) if target.exists() else None
             if original is not None and original != (data, source_mode):
@@ -836,6 +941,15 @@ def restore_backup(
         plan["rollback_path"] = rollback_path
 
     changed: list[dict[str, Any]] = []
+    folders: list[Path] = []
+    several = len(plans) > 1
+    if several:
+        begin_operation(
+            hass,
+            "restore",
+            backup_id,
+            {plan["relative_path"]: (plan["data"], plan["mode"]) for plan in plans},
+        )
     try:
         if _backup_inventory(backup_root, files_only=files_only) != expected_inventory:
             raise OSError("backup changed")
@@ -845,6 +959,7 @@ def restore_backup(
             source = _assert_no_symlink_path(config_root, str((backup_root / plan["relative_path"]).relative_to(config_root)), regular=True)
             if _read_regular(source) != (plan["data"], plan["mode"]):
                 raise OSError("backup changed")
+            _ensure_safe_parent(config_root, plan["relative_path"], folders)
             target = _assert_no_symlink_path(config_root, plan["relative_path"], regular=False)
             current = _read_regular(target) if target.exists() else None
             if current != plan["original"]:
@@ -878,9 +993,21 @@ def restore_backup(
                         rollback_failed = True
             except Exception:
                 rollback_failed = True
+        for folder in reversed(folders):
+            try:
+                folder.rmdir()
+            except OSError:
+                pass
         if rollback_failed:
-            raise RollbackIncomplete("restore failed and rollback was incomplete")
+            raise RollbackIncomplete(rollback_backup_id)
         raise
+    finally:
+        if several:
+            try:
+                end_operation(hass)
+            except OSError:
+                # Every file is as it should be; the note then says so too.
+                pass
 
     results = [
         {

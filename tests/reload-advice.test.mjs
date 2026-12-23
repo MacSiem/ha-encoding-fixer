@@ -27,7 +27,7 @@ test('automations-only apply offers Reload, not a restart, and calls only allowl
     await card._apply();
     const text = card.shadowRoot.textContent;
     assert.doesNotMatch(text, /Restart Home Assistant/);
-    assert.match(text, /Reload Automations to use the result/);
+    assert.match(text, /Reload Automations to see the result/);
     const button = card.shadowRoot.querySelector('[data-action="reload"]');
     assert.ok(button, 'reload button is shown');
     assert.equal(button.textContent, 'Reload Automations');
@@ -59,7 +59,7 @@ test('restore of scripts offers a translated reload', async () => {
     card._selectedBackup = '20261204-000003'; card._restoreConfirmed = true;
     card._restoreSummary = { backupId: '20261204-000003', status: 'ready', preview_id: 'qa-restore-preview', files: 1, counts: { scripts: 1 } };
     await card._restore();
-    assert.match(card.shadowRoot.textContent, /Przeładuj: Skrypty, aby użyć wyniku/);
+    assert.match(card.shadowRoot.textContent, /Aby zobaczyć wynik, załaduj ponownie: Skrypty/);
     assert.ok(card.shadowRoot.querySelector('[data-action="reload"]'));
   } finally { dom.window.close(); }
 });

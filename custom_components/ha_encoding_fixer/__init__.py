@@ -20,7 +20,11 @@ from .const import (
 from . import frontend
 from .diagnostics import Diagnostics
 from .services import async_register_services
-from .websocket_api import EncodingFixerWorkflow, async_register_commands
+from .websocket_api import (
+    EncodingFixerWorkflow,
+    async_register_commands,
+    async_report_interrupted,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,6 +69,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             receipt = await frontend.async_register(hass)
         # Last, so commands answer only once everything above is in place.
         if DATA_WORKFLOW not in bucket:
+            await async_report_interrupted(hass)
             bucket[DATA_WORKFLOW] = EncodingFixerWorkflow(hass, diagnostics)
         if receipt is not None:
             bucket[DATA_FRONTEND] = receipt

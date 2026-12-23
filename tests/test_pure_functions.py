@@ -69,7 +69,7 @@ class MojibakeDetectionTests(unittest.TestCase):
         self.assertFalse(result.get("uncertain", False))
 
     def test_detects_python_unicode_escape_literals(self) -> None:
-        result = scanner.detect_mojibake("Alarm \\U0001F512 wÅ‚Ä…czony")
+        result = scanner.detect_mojibake("Alarm \\U0001F512 w\\u0142\\u0105czony")
 
         self.assertIsNotNone(result)
         self.assertEqual(result["fixed"], "Alarm 🔒 włączony")

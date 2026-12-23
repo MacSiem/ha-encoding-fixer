@@ -58,6 +58,72 @@ def validate_yaml_bytes(
         raise WorkflowError("invalid_yaml") from err
 
 
+def _same_yaml(before: str, after: str) -> bool:
+    """Whether two versions of a file differ only in the text of some values."""
+    import yaml
+
+    loader = _yaml_loader()
+    # Halves of broken characters that YAML does not read, or reads as line ends.
+    readable = {code: "x" for code in range(0x7F, 0xA0)}
+    try:
+        first = yaml.compose(before.translate(readable), Loader=loader)
+    except (yaml.YAMLError, ValueError, RecursionError):
+        # Not a file Home Assistant can load; the result is checked on its own.
+        return True
+    try:
+        second = yaml.compose(after, Loader=loader)
+    except (yaml.YAMLError, ValueError, RecursionError):
+        return False
+    pairs = [(first, second, False)]
+    seen: set[tuple[int, int]] = set()
+    while pairs:
+        one, two, key = pairs.pop()
+        if one is None or two is None:
+            if one is not two:
+                return False
+            continue
+        if (id(one), id(two)) in seen:
+            continue
+        seen.add((id(one), id(two)))
+        if type(one) is not type(two) or one.tag != two.tag:
+            return False
+        if isinstance(one, yaml.ScalarNode):
+            if one.value != two.value and (key or one.style != two.style):
+                return False
+            continue
+        if len(one.value) != len(two.value):
+            return False
+        for left, right in zip(one.value, two.value):
+            if isinstance(one, yaml.MappingNode):
+                pairs.append((left[0], right[0], True))
+                pairs.append((left[1], right[1], False))
+            else:
+                pairs.append((left, right, key))
+    return True
+
+
+def _drop_unsafe_changes(
+    config_root: Path, changes: list[dict[str, Any]], source_hashes: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Offer no change that would alter the structure or a type of a file."""
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for change in changes:
+        grouped[str(change["file"])].append(change)
+    unsafe: set[str] = set()
+    for relative_path, file_changes in grouped.items():
+        try:
+            raw = scanner.read_regular_bytes(config_root, relative_path)
+        except OSError:
+            continue  # reported as changed when it is applied
+        if hashlib.sha256(raw).hexdigest() != source_hashes.get(relative_path):
+            continue
+        text = raw.decode("utf-8")
+        fixed, _applied = scanner.apply_selected_file_changes(text, file_changes)
+        if not _same_yaml(text.removeprefix("\ufeff"), fixed.removeprefix("\ufeff")):
+            unsafe.add(relative_path)
+    return [change for change in changes if str(change["file"]) not in unsafe]
+
+
 def build_file_preview(
     config_root: Path,
     target_ids: list[str] | None,
@@ -71,6 +137,9 @@ def build_file_preview(
         )
     except (OSError, ValueError) as err:
         raise WorkflowError("invalid_target_selection") from err
+    scan["changes"] = _drop_unsafe_changes(
+        config_root, scan["changes"], scan["source_hashes"]
+    )
 
     internal_changes: list[dict[str, Any]] = []
     public_findings: list[dict[str, Any]] = []
@@ -85,6 +154,10 @@ def build_file_preview(
         internal = deepcopy(raw_change)
         internal["change_id"] = public["change_id"]
         internal["file_ref"] = public["file_ref"]
+        if public["target_id"] == "packages":
+            # The only target of many files. Administrators only, like every
+            # answer of the preview.
+            public["file"] = str(raw_change["file"])
         internal_changes.append(internal)
         public_findings.append(public)
 
@@ -130,6 +203,9 @@ def build_file_scan(
         )
     except (OSError, ValueError) as err:
         raise WorkflowError("invalid_target_selection") from err
+    scan["changes"] = _drop_unsafe_changes(
+        config_root, scan["changes"], scan["source_hashes"]
+    )
     return {
         "locations": [
             {
@@ -201,6 +277,10 @@ def prepare_file_transaction(
         )
         if len(applied) != len(file_changes):
             raise WorkflowError("stale_preview")
+        if not _same_yaml(
+            original_text.removeprefix("\ufeff"), fixed_text.removeprefix("\ufeff")
+        ):
+            raise WorkflowError("invalid_yaml")
         updated = fixed_text.encode("utf-8")
         validator(config_root, relative_path, updated)
         plans.append(

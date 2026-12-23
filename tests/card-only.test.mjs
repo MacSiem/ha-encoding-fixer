@@ -42,7 +42,7 @@ test('without the integration the card sends no requests until asked and shows o
     assert.equal(card._notice, null);
     const root = card.shadowRoot;
     assert.equal(root.querySelectorAll('[data-card-only]').length, 1);
-    assert.match(root.querySelector('[data-card-only]').textContent, /run in the Encoding Fixer integration/);
+    assert.match(root.querySelector('[data-card-only]').textContent, /Fixing needs the Encoding Fixer integration/);
     assert.equal(root.querySelectorAll('.notice').length, 0, 'no banner or error notice');
     const actions = [...root.querySelectorAll('button[data-action]')].map((button) => button.dataset.action).sort();
     assert.deepEqual(actions, ['close-integration-info', 'dismiss-support', 'local-scan'], 'no preview, apply or restore that would fail');
@@ -56,7 +56,7 @@ test('the neutral line is translated', async () => {
   const { dom, card } = fixture(['lovelace'], 'pl');
   try {
     await settle();
-    assert.match(card.shadowRoot.querySelector('[data-card-only]').textContent, /integracji Encoding Fixer/);
+    assert.match(card.shadowRoot.querySelector('[data-card-only]').textContent, /integracja Encoding Fixer/);
   } finally { dom.window.close(); }
 });
 
@@ -112,7 +112,7 @@ test('other failures while loading still show the error and the retry', async ()
     await settle();
     assert.equal(card._notice?.kind, 'error');
     assert.equal(card.shadowRoot.querySelectorAll('[data-card-only]').length, 0);
-    assert.ok([...card.shadowRoot.querySelectorAll('button')].some(b => /Retry/.test(b.textContent)));
+    assert.ok([...card.shadowRoot.querySelectorAll('button')].some(b => /Try again/.test(b.textContent)));
   } finally { dom.window.close(); }
 });
 
@@ -121,7 +121,7 @@ test('household members see the same administrator notice with or without the in
   try {
     card.hass = { language: 'en', user: { id: 'member', is_admin: false }, connection: {}, config: { components: ['lovelace'] } };
     await settle();
-    assert.match(card.shadowRoot.textContent, /Administrator access required/);
+    assert.match(card.shadowRoot.textContent, /Only an administrator can use this/);
     assert.equal(card.shadowRoot.querySelectorAll('[data-card-only]').length, 0);
   } finally { dom.window.close(); }
 });

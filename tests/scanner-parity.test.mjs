@@ -30,6 +30,17 @@ test('detection matches scanner.detect_mojibake on every shared case', () => {
   } finally { dom.window.close(); }
 });
 
+test('the card changes no correct text, also with no-break spaces', () => {
+  const { dom, mojibake } = detector();
+  const read = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
+  const { words, templates, plain } = read('correct-spacing');
+  const spacing = Object.values(words).flat().flatMap((word) => templates.map((text) => text.replaceAll('{w}', word).replaceAll('{a}', plain)));
+  try {
+    assert.ok(spacing.length > 700);
+    for (const text of [...read('correct-texts'), ...spacing]) assert.equal(mojibake.fix(text), text);
+  } finally { dom.window.close(); }
+});
+
 test('strict UTF-8 decoding rejects what Python rejects', () => {
   const { dom, mojibake } = detector();
   try {

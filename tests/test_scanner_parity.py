@@ -71,7 +71,8 @@ def build_cases() -> list[str]:
     cases: list[str] = ["", "plain ascii", "light.kitchen", "﻿BOM name", "AÃ B",
                         "Ã\u0080", "Ä¿ only", "Å\u0081", "Ã alone", "â€™", "â€\u009d",
                         "\\U0001F512 Lock", "\\u0141azienka", "\\uD800 bad", "\\U00110000 too big",
-                        "\\U0000005Cu0041", "\\U0000D800", "mixed \\u00e9 and Ã©", "ð\u009f\u0094\u0092",
+                        "\\U0000005Cu0041", "\\U0000D800", "mixed \\u00e9 and Ã©", "caf\\u00e9 Å›wiat",
+                        "Ã´â\x82¬â\x80°Â\xad 1", "l'Ã©tage d'en haut", "'Ã©tage' x", "\"PiÄ™tro\"", "ð\u009f\u0094\u0092",
                         "Ä\u0085", "Å\u0081Ä\u0085ka", "đź”’ zamek", "Ĺ‚azienka", "�", "Ÿ"]
     for text in BASE:
         cases.append(text)
@@ -103,7 +104,20 @@ def build_cases() -> list[str]:
         for encoding in ("latin-1", "cp1252", "cp1250"):
             once = _windows(text, encoding)
             cases += [once, _windows(once, encoding), text[: len(text) // 2] + _windows(text[len(text) // 2 :], encoding)]
+    for text in spacing_texts():
+        cases += [text, _windows(text, rng.choice(("latin-1", "cp1252", "cp1250")))]
     return list(dict.fromkeys(cases))
+
+
+def spacing_texts() -> list[str]:
+    """Correct French, Romanian, Portuguese, Czech and Polish with no-break spaces."""
+    data = json.loads((ROOT / "tests" / "fixtures" / "correct-spacing.json").read_text(encoding="utf-8"))
+    return [
+        template.format(w=word, a=data["plain"])
+        for words in data["words"].values()
+        for word in words
+        for template in data["templates"]
+    ]
 
 
 def build_fixture() -> dict:
@@ -126,6 +140,16 @@ class ScannerParityFixture(unittest.TestCase):
         self.assertGreater(len(committed["cases"]), 600)
         detected = [case for case in committed["cases"] if case["expected"] and not case["expected"]["uncertain"]]
         self.assertGreater(len(detected), 300)
+
+    def test_no_break_space_in_correct_text_is_no_evidence(self) -> None:
+        texts = spacing_texts()
+        self.assertGreater(len(texts), 700)
+        for text in texts:
+            for key in ("name: {}", "- alias: '{}'"):
+                line = key.format(text)
+                with self.subTest(text=text, line=line):
+                    self.assertEqual(scanner.fix_mojibake(text), text)
+                    self.assertEqual(scanner.fix_mojibake(line, yaml_line=True), line)
 
     def test_card_codepages_equal_python_codecs(self) -> None:
         for name, encoding in (("CP1252_HIGH", "cp1252"), ("CP1250_HIGH", "cp1250")):

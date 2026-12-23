@@ -45,7 +45,7 @@ for (const source of sources) test(source + ': EF-1 unavailable disclosure prese
     assert.equal(card.shadowRoot.querySelector('[data-unavailable-targets]').open, true);
     assert.equal(card.shadowRoot.activeElement, card.shadowRoot.querySelector('[data-unavailable-toggle]'));
     assert.equal(card._selectedTargets.has('configuration'), true);
-    assert.match(card.shadowRoot.querySelector('summary').textContent, /Niedostępne cele: 1/);
+    assert.match(card.shadowRoot.querySelector('summary').textContent, /Czego tu nie ma: 1/);
     assert.equal(calls.length, 0);
     card.remove();
   } finally { dom.window.close(); }

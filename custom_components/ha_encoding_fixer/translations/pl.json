@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Encoding Fixer",
-        "description": "Skonfiguruj Encoding Fixer. Opcje nie są wymagane. Trzy encje diagnostyczne są domyślnie wyłączone dla prywatności. Po włączeniu liczba propozycji i kompletność podglądu, informacja, czy ostatnie skanowanie znalazło błędy kodowania, oraz czas kopii są widoczne dla użytkowników Home Assistant i mogą być zapisywane."
+        "description": "Skonfiguruj Encoding Fixer. Opcje nie są wymagane. Integracja znajduje i naprawia krzaczki zamiast polskich liter (Å‚ → ł) w plikach konfiguracji i nazwach encji. Trzy dodatkowe encje są domyślnie wyłączone. Po włączeniu wszyscy użytkownicy Home Assistant widzą, ile poprawek znaleziono, czy sprawdzono wszystko, i kiedy powstała ostatnia kopia zapasowa. Te informacje mogą też trafiać do historii."
       }
     },
     "abort": {
@@ -14,26 +14,26 @@
   "entity": {
     "binary_sensor": {
       "mojibake_found": {
-        "name": "Znaleziono błędy kodowania"
+        "name": "Znaleziono krzaczki w tekstach"
       }
     },
     "sensor": {
       "last_preview": {
-        "name": "Propozycje ostatniego podglądu"
+        "name": "Znalezione poprawki"
       },
       "last_backup": {
-        "name": "Ostatnia przywracalna kopia"
+        "name": "Ostatnia kopia do przywrócenia"
       }
     }
   },
   "services": {
     "scan": {
-      "name": "Skanuj w poszukiwaniu błędów kodowania",
-      "description": "Uruchamia to samo skanowanie bez zapisu co podgląd w karcie i zwraca liczby oraz miejsca (plik i wiersz albo identyfikator encji) bez treści plików. Niczego nie zmienia: poprawki można zastosować tylko w karcie. Wywołanie przez użytkownika wymaga uprawnień administratora.",
+      "name": "Znajdź krzaczki zamiast polskich liter",
+      "description": "Sprawdza to samo co przycisk w karcie i podaje, ile krzaczków (Å‚ zamiast ł) znaleziono i gdzie: plik i wiersz albo encja. Treści plików nie podaje. Niczego nie zmienia, naprawić można tylko w karcie. Może to uruchomić administrator albo automatyzacja.",
       "fields": {
         "targets": {
-          "name": "Cele",
-          "description": "Co skanować. Pozostaw puste, aby przeskanować wszystko."
+          "name": "Co sprawdzić",
+          "description": "Pozostaw puste, aby sprawdzić wszystko."
         }
       }
     }
@@ -46,7 +46,7 @@
         "scripts": "Skrypty",
         "scenes": "Sceny",
         "packages": "Pakiety",
-        "entity_registry": "Rejestr encji"
+        "entity_registry": "Nazwy encji"
       }
     }
   },
@@ -55,16 +55,24 @@
       "message": "Encoding Fixer nie jest załadowany. Dodaj go lub załaduj ponownie w Ustawienia → Urządzenia oraz usługi."
     },
     "invalid_target_selection": {
-      "message": "Wybierz co najmniej jeden dostępny cel."
+      "message": "Wybierz co najmniej jedno miejsce do sprawdzenia."
     },
     "scan_failed": {
-      "message": "Nie udało się bezpiecznie ukończyć skanowania. Sprawdź log Home Assistant i spróbuj ponownie."
+      "message": "Nie udało się sprawdzić wszystkiego. Zajrzyj do logu Home Assistant i spróbuj ponownie."
     }
   },
   "issues": {
+    "interrupted_fix": {
+      "title": "Encoding Fixer: naprawa została przerwana",
+      "description": "Home Assistant został zatrzymany w trakcie naprawiania krzaczków. Każdy plik jest cały, ale nie wszystkie zostały naprawione.\n\nNaprawione:\n{done}\n\nNienaprawione:\n{left}\n\nNazwy encji wybrane w tej samej naprawie: {names}. One też mogły się nie zapisać.\n\nCo zrobić: otwórz Encoding Fixer, sprawdź jeszcze raz i napraw resztę. Jeśli wolisz wrócić do stanu sprzed naprawy, przywróć kopię {backup_id} w sekcji Kopie zapasowe.\n\nTen komunikat zniknie po następnej udanej naprawie lub przywróceniu."
+    },
+    "interrupted_restore": {
+      "title": "Encoding Fixer: przywracanie zostało przerwane",
+      "description": "Home Assistant został zatrzymany w trakcie cofania naprawy albo przywracania kopii. Każdy plik jest cały, ale nie wszystkie wróciły do wersji z kopii.\n\nPrzywrócone:\n{done}\n\nNieprzywrócone:\n{left}\n\nNazwy encji w tej samej operacji: {names}. One też mogły się nie zapisać.\n\nCo zrobić: otwórz Encoding Fixer i w sekcji Kopie zapasowe przywróć kopię {backup_id}. Wtedy wrócą wszystkie jej pliki. Nazwy encji popraw ręcznie.\n\nTen komunikat zniknie po następnym udanym przywróceniu lub naprawie."
+    },
     "rollback_failed": {
-      "title": "Encoding Fixer nie potwierdził automatycznego cofnięcia",
-      "description": "Naprawa, cofnięcie albo przywrócenie nie powiodło się, a Encoding Fixer nie potwierdził, że każdy plik i każda nazwa wróciły do poprzedniej wartości. Część plików konfiguracji lub nazw encji może być teraz zmieniona tylko częściowo.\n\nCo zrobić: otwórz Encoding Fixer, przejdź do sekcji Odzyskiwanie i przywróć kopię {backup_id} (kopię z datą wykonaną przed zmianą). Nazwy encji z tej kopii można przywrócić tylko przy zatrzymanym Home Assistant albo zmienić je ręcznie. Następnie uruchom ponownie Home Assistant. Szczegóły bez treści plików są w logu Home Assistant. Komunikat zniknie po udanym przywróceniu; możesz go też zignorować po sprawdzeniu konfiguracji."
+      "title": "Encoding Fixer: część plików mogła zostać zmieniona tylko do połowy",
+      "description": "Coś poszło nie tak podczas naprawy, cofania albo przywracania. Encoding Fixer próbował odłożyć wszystko na miejsce, ale nie ma pewności, że się udało. Część plików konfiguracji lub nazw encji może być zmieniona, a część nie.\n\nCo zrobić: otwórz Encoding Fixer, przejdź do sekcji Kopie zapasowe i przywróć kopię {backup_id}. Powstała tuż przed zmianą. Nazwy encji popraw ręcznie. Potem uruchom ponownie Home Assistant.\n\nTen komunikat zniknie po udanym przywróceniu. Możesz go też zignorować, jeśli konfiguracja jest w porządku."
     }
   }
 }

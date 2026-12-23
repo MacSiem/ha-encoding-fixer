@@ -194,7 +194,7 @@ for (const source of sources) {
       card.remove();
       const next = add();
       await settle();
-      assert.match(next.shadowRoot.querySelector('[data-notice]').textContent, /Applied and verified/);
+      assert.match(next.shadowRoot.querySelector('[data-notice]').textContent, /Fixed 1 place\./);
       next.shadowRoot.querySelector('[data-action=undo]').click();
       await settle();
       assert.equal(count('/undo'), 1);
@@ -235,13 +235,13 @@ for (const source of sources) {
       q('[data-action=apply]').click();
       await settle();
       assert.equal(q('[data-notice]').getAttribute('role'), 'alert');
-      assert.match(q('[data-notice]').textContent, /zmiana mogła zostać zapisana/);
+      assert.match(q('[data-notice]').textContent, /nie wiadomo, czy zmiana się zapisała/);
       assert.equal(q('[data-confirm]'), null, 'the used preview is gone');
       error = {code: 'read_only_target'};
       await ready();
       q('[data-action=apply]').click();
       await settle();
-      assert.match(q('[data-notice]').textContent, /tylko do odczytu\. Niczego nie zmieniono/);
+      assert.match(q('[data-notice]').textContent, /tylko do odczytu\)\. Niczego nie zmieniono/);
     } finally { dom.window.close(); }
   });
 
@@ -250,12 +250,113 @@ for (const source of sources) {
     try {
       await ready();
       const findings = root.querySelector('.findings').textContent;
-      assert.match(findings, /błędne znaki/);
-      assert.match(findings, /niewidoczny znacznik na początku pliku/);
+      assert.match(findings, /krzaczki/);
+      assert.match(findings, /niewidoczny znak na początku pliku/);
       assert.doesNotMatch(findings, /mojibake|bom/i);
       const text = fs.readFileSync(source, 'utf8');
       const polish = text.slice(text.indexOf('const PL = '), text.indexOf('class HAEncodingFixer '));
       assert.doesNotMatch(polish.replace(/^ *"[^"]*": /gm, ''), /dashboard|w Ustawienia →/i);
     } finally { dom.window.close(); }
+  });
+
+  test(`${source}: a failed backup list never hides the result of a fix or a restore`, async () => {
+    let broken = false;
+    const {dom, root, q, check, ready} = setup({reply: (message) => {
+      if (broken && message.type.endsWith('/list_backups')) throw {code: 'request_failed'};
+      return undefined;
+    }});
+    try {
+      await ready();
+      broken = true;
+      q('[data-action=apply]').click();
+      await settle();
+      assert.match(q('[data-notice]').textContent, /Fixed 1 place\. Backup: 20261216-101011/);
+      assert.equal(q('[data-notice]').getAttribute('role'), 'status');
+      assert.ok(q('[data-action=undo]'));
+      const list = q('[data-backup-select]');
+      list.value = '20261216-101010';
+      list.dispatchEvent(new dom.window.Event('change', {bubbles: true}));
+      await settle();
+      check('[data-restore-confirm]');
+      q('[data-action=restore]').click();
+      await settle();
+      assert.match(q('[data-notice]').textContent, /Restored 1 file\./);
+      // Asked for on its own, the failure is reported.
+      root.host._notice = null;
+      q('[data-action=list-backups]').click();
+      await settle();
+      assert.equal(q('[data-notice]').getAttribute('role'), 'alert');
+    } finally { dom.window.close(); }
+  });
+
+  test(`${source}: after an unknown result the backup list is read again, also after reconnecting`, async () => {
+    let lost = false;
+    const {dom, hass, card, q, count, ready} = setup({reply: (message) => {
+      if (message.type.endsWith('/apply')) { lost = true; throw {code: 3}; }
+      if (message.type.endsWith('/list_backups')) {
+        if (lost) throw {code: 3};
+        if (card._backupsStale) return {backups: [{backup_id: '20261216-111111', file_count: 1, restorable: true}]};
+      }
+      return undefined;
+    }});
+    try {
+      await ready();
+      const before = count('/list_backups');
+      q('[data-action=apply]').click();
+      await settle();
+      assert.equal(count('/list_backups'), before + 1);
+      assert.match(q('[data-notice]').textContent, /not known whether the change was saved/);
+      lost = false;
+      card.hass = {...hass, connected: false};
+      card.hass = {...hass, connected: true};
+      await settle();
+      assert.equal(count('/list_backups'), before + 2);
+      assert.ok(q('option[value="20261216-111111"]'));
+      assert.match(q('[data-notice]').textContent, /not known whether the change was saved/);
+      card.hass = {...hass, connected: true};
+      await settle();
+      assert.equal(count('/list_backups'), before + 2, 'only once');
+    } finally { dom.window.close(); }
+  });
+
+  test(`${source}: results name the file under packages and show the name itself, never an identifier`, async () => {
+    const {dom, root, ready} = setup({reply: (message) => message.type.endsWith('/preview') ? {preview_id: 'preview-1', completeness: 'complete', findings: [
+      {change_id: CHANGE, target_id: 'packages', file_ref: 'Wd4Jm7Xe2Pa9Qz1L', file: 'packages/<b>salon</b>.yaml', line: 8, kind: 'mojibake'},
+      {change_id: CHANGE.replace('a', 'b'), target_id: 'entity_registry', entity_ref: 'Zz4Jm7Xe2Pa9Qz1L', kind: 'mojibake', before: 'Ã\u0081rea', after: 'Área'},
+    ]} : undefined});
+    try {
+      await ready();
+      const rows = [...root.querySelectorAll('.finding')].map((row) => row.textContent.replace(/\s+/g, ' '));
+      assert.match(rows[0], /Packages ?packages\/<b>salon<\/b>\.yaml ?Line 8/);
+      assert.match(rows[1], /Ã\\u0081rea ?→ ?Área/);
+      assert.equal(root.querySelector('.finding b'), null);
+      assert.doesNotMatch(root.querySelector('.findings').textContent, /4Jm7Xe2/);
+    } finally { dom.window.close(); }
+  });
+
+  test(`${source}: the same number and unit before and after, with the right word form`, async () => {
+    const {dom, card, root, ready} = setup({language: 'pl'});
+    try {
+      await ready();
+      assert.match(root.querySelector('[data-effect-summary]').textContent, /poprawi 2 miejsca: Automatyzacje: 2 wiersze\./);
+      assert.equal(root.querySelector('[data-action=apply]').textContent.trim(), 'Napraw 2 miejsca');
+      const forms = [1, 2, 4, 5, 12, 21, 22, 112, 122].map((count) => card._t('{count:lines}', {count}));
+      assert.deepEqual(forms, ['1 wiersz', '2 wiersze', '4 wiersze', '5 wierszy', '12 wierszy', '21 wierszy', '22 wiersze', '112 wierszy', '122 wiersze']);
+      card._language = 'en';
+      assert.deepEqual([1, 2].map((count) => card._t('{target}: {count:lines}', {target: 'Scripts', count})), ['Scripts: 1 line', 'Scripts: 2 lines']);
+    } finally { dom.window.close(); }
+  });
+
+  test(`${source}: texts use everyday words`, async () => {
+    const text = fs.readFileSync(source, 'utf8');
+    const dictionary = text.slice(text.indexOf('const PL = '), text.indexOf('const UNITS'));
+    const values = [...dictionary.matchAll(/^ *("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*")/gm)].map((item) => [JSON.parse(item[1]), JSON.parse(item[2])]);
+    assert.ok(values.length > 100);
+    const folder = 'custom_components/ha_encoding_fixer/translations/';
+    const strings = (node) => typeof node === 'string' ? [node] : Object.values(node).flatMap(strings);
+    const [en, pl] = ['en', 'pl'].map((name) => strings(JSON.parse(fs.readFileSync(`${folder}${name}.json`, 'utf8'))));
+    for (const message of [...values.map((item) => item[0]), ...en]) assert.doesNotMatch(message, /mojibake|allowlist|redact|transaction|offline|metadata|rollback|registry|preview|\btargets?\b(?!\})/i);
+    for (const message of [...values.map((item) => item[1]), ...pl]) assert.doesNotMatch(message, /mojibake|dozwolon|ukrytą treścią|\bcele?\b|identyfikator|offline|metadan|zweryfikowan|błęd\S* kodowania|rejestr|podgląd/i);
+    assert.ok(values.some((item) => item[1].includes('krzaczki zamiast polskich liter (Å‚ → ł)')));
   });
 }

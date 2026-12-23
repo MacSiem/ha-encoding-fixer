@@ -47,15 +47,15 @@ test('a copy with files and entity names restores its files after its own summar
   try {
     const option = (id) => $(`option[value="${id}"]`);
     assert.equal(option(MIXED.backup_id).disabled, false);
-    assert.match(option(MIXED.backup_id).textContent, /Files: 2.*files only, without entity names/);
+    assert.match(option(MIXED.backup_id).textContent, /2 files.*without entity names/);
     assert.equal(option(NAMES.backup_id).disabled, true);
-    assert.match(option(NAMES.backup_id).textContent, /offline recovery only/);
+    assert.match(option(NAMES.backup_id).textContent, /cannot be restored here/);
     await choose(MIXED.backup_id);
     const summary = $('[data-restore-summary]').textContent;
-    assert.match(summary, /files: 2 \(Automations: 1, Scenes: 1\)/);
-    assert.match(summary, /Different from the current files: 1\. Missing now, so created again: 1\./);
-    assert.match($('[data-names-not-restored]').textContent, /They are not restored here and stay as they are/);
-    assert.match($('[data-restore-confirm]').parentElement.textContent, /only the files from this copy are restored, not the entity names/);
+    assert.match(summary, /2 files \(Automations: 1, Scenes: 1\)/);
+    assert.match(summary, /Different from the current files: 1\. Missing now and created again: 1\./);
+    assert.match($('[data-names-not-restored]').textContent, /Entity names from this backup are not restored/);
+    assert.match($('[data-restore-confirm]').parentElement.textContent, /files from this backup, without the entity names/);
     assert.equal($('[data-action="restore"]').disabled, true, 'nothing without the confirmation');
     await confirm();
     $('[data-action="restore"]').click();
@@ -63,7 +63,7 @@ test('a copy with files and entity names restores its files after its own summar
     const restore = calls.find((call) => call.name === 'restore');
     assert.equal(restore.preview_id, 'restore-preview-1');
     assert.equal(restore.confirmed, true);
-    assert.match($('.notice').textContent, /Entity names were not changed\./);
+    assert.match($('.notice').textContent, /Entity names stay as they are\./);
     assert.equal($('[data-restore-confirm]').checked, false);
   } finally { dom.window.close(); }
 });
@@ -72,9 +72,9 @@ test('the statement about entity names is in Polish for a Polish user', async ()
   const { dom, $, choose } = await fixture({}, 'pl');
   try {
     await choose(MIXED.backup_id);
-    assert.match($('[data-names-not-restored]').textContent, /Nie są tu przywracane i zostają bez zmian/);
-    assert.match($('[data-restore-summary]').textContent, /odtworzy pliki: 2/);
-    assert.match($('[data-restore-confirm]').parentElement.textContent, /tylko pliki, bez nazw encji/);
+    assert.match($('[data-names-not-restored]').textContent, /Nazwy encji z tej kopii nie wrócą/);
+    assert.match($('[data-restore-summary]').textContent, /Do przywrócenia: 2 pliki/);
+    assert.match($('[data-restore-confirm]').parentElement.textContent, /pliki z tej kopii, bez nazw encji/);
   } finally { dom.window.close(); }
 });
 
@@ -94,7 +94,7 @@ test('a file changed after the summary: message, new summary, new confirmation',
     await confirm();
     $('[data-action="restore"]').click();
     await settle();
-    assert.match($('.notice').textContent, /changed after the summary was made\. Nothing was restored/);
+    assert.match($('.notice').textContent, /changed in the meantime\. Nothing was restored/);
     assert.equal(calls.filter((call) => call.name === 'restore_preview').length, 2);
     assert.equal($('[data-restore-confirm]').checked, false);
     assert.equal($('[data-action="restore"]').disabled, true);
@@ -125,7 +125,7 @@ test('an older integration without summaries restores ordinary copies as before'
   } finally { dom.window.close(); }
 });
 
-for (const [language, text] of [['en', /The Encoding Fixer integration is not loaded\. Add or reload it/], ['pl', /Integracja Encoding Fixer nie jest załadowana\. Dodaj ją lub załaduj ponownie/]]) {
+for (const [language, text] of [['en', /The Encoding Fixer integration is not running\. Add or reload it/], ['pl', /Integracja Encoding Fixer nie działa\. Dodaj ją lub załaduj ponownie/]]) {
   test(`${language}: an integration that is not loaded is named as such`, async () => {
     const notLoaded = () => { throw { code: 'not_loaded' }; };
     const { dom, $ } = await fixture({ targets: notLoaded, list_backups: notLoaded }, language);

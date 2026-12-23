@@ -30,8 +30,8 @@ for (const initialResponse of ['error', 'malformed']) {
     try {
       await settle();
       assert.equal(card._notice?.kind, 'error');
-      assert.doesNotMatch(card.shadowRoot.textContent, /Loading the server allowlist/);
-      const retry = [...card.shadowRoot.querySelectorAll('button')].find(b => /Retry/.test(b.textContent));
+      assert.doesNotMatch(card.shadowRoot.textContent, /Reading what can be checked/);
+      const retry = [...card.shadowRoot.querySelectorAll('button')].find(b => /Try again/.test(b.textContent));
       assert.ok(retry, 'An initial target failure must be recoverable without navigation');
       retry.click();
       await settle();
@@ -53,7 +53,7 @@ test('incomplete preview response cannot be reported as a verified empty result'
     await card._preview();
     assert.equal(card._previewState, null);
     assert.equal(card._notice?.kind, 'error');
-    assert.doesNotMatch(card.shadowRoot.textContent, /No encoding fixes were found/);
+    assert.doesNotMatch(card.shadowRoot.textContent, /No broken characters to fix were found/);
   } finally { dom.window.close(); }
 });
 
@@ -84,7 +84,7 @@ test('successful backup refresh preserves a result notice from another operation
   const { dom, card } = fixture(async command => command.type.endsWith('/targets') ? { targets: [] } : { backups: [] });
   try {
     await settle();
-    const result = { kind: 'success', message: 'Restored and verified files: {count}. Restart Home Assistant after reviewing the result.', values: { count: 1 } };
+    const result = { kind: 'success', message: 'Restored {count:files}. Restart Home Assistant to see the result.', values: { count: 1 } };
     card._notice = result;
     await card._loadBackups();
     assert.equal(card._notice, result);

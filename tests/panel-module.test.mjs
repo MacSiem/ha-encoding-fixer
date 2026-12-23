@@ -21,7 +21,7 @@ for (const legacyFirst of [true, false]) {
       assert.equal(typeof panel.setConfig, 'function');
       panel.setConfig({ show_support: false });
       panel.hass = { user: { id: 'household', is_admin: false }, language: 'en' };
-      assert.match(panel.shadowRoot.textContent, /Administrator access/);
+      assert.match(panel.shadowRoot.textContent, /Only an administrator can use this/);
       assert.equal(dom.window.customCards.filter(c => c.type === 'ha-encoding-fixer').length, 1);
     } finally { dom.window.close(); }
   });

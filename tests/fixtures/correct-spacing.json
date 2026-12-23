@@ -1,0 +1,89 @@
+{
+ "words": {
+  "fr": [
+   "Volet fermé",
+   "CONNECTÉ",
+   "Côté",
+   "À DÉJÀ",
+   "Prêt",
+   "GARÇON",
+   "Arrêté",
+   "Où",
+   "NOËL",
+   "Température élevée",
+   "CAFÉ",
+   "Lampe là"
+  ],
+  "ro": [
+   "LUMINĂ",
+   "Lumină",
+   "CAMERĂ",
+   "Cameră",
+   "COBORÂ",
+   "Priză",
+   "ÎNCĂ",
+   "Încălzire oprită",
+   "FAȚĂ",
+   "Ușă",
+   "MAȘINĂ",
+   "Bucătărie caldă"
+  ],
+  "pt": [
+   "MANHÃ",
+   "Manhã",
+   "IRMÃ",
+   "CAFÉ",
+   "Café",
+   "AMANHÃ",
+   "SOFÁ",
+   "Não",
+   "ESTÁ",
+   "Portão",
+   "MAÇÃ",
+   "Você"
+  ],
+  "cs": [
+   "SVĚTLO",
+   "Světlé",
+   "ZAPNUTÉ",
+   "Žárovka svítí",
+   "TÉMĚŘ",
+   "ZAVŘÍT",
+   "Dům",
+   "Kuchyně",
+   "VYPNUTÝ",
+   "HOTOVÁ",
+   "Tlačítko č",
+   "Myčka běží"
+  ],
+  "pl": [
+   "ŁAZIENKĄ",
+   "Światło włączą",
+   "GÓRĘ",
+   "Górę",
+   "ZAMKNIĘTĄ",
+   "Nową",
+   "KUCHNIĄ",
+   "Gość",
+   "DŁOŃ",
+   "Pokój z łóżkiem",
+   "Pracę",
+   "ŁÓDŹ"
+  ]
+ },
+ "templates": [
+  "{w} – {a}",
+  "{a} – {w} – {a}",
+  "{w} : {a}",
+  "{w} ?",
+  "« {w} »",
+  "{w} A{a}",
+  "{w} ANA",
+  "{w} É{a}",
+  "{w} €",
+  "{w} … {a}",
+  "{w} “{a}”",
+  "{w} — MARE"
+ ],
+ "plain": "Hol"
+}

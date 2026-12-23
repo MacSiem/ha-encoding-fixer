@@ -84,10 +84,9 @@ _TYPOGRAPHIC = frozenset(
     "\u201c\u201d\u2018\u2019\u2026\u2013\u2014\u2122\u2039\u203a"
     "\u00ab\u00bb\u00a0\u00ae\u00a9\u00b0\u00b7\u2022\u00b9\u00b2\u00b3"
 )
-# Behind these only a lower-case letter tells a broken character from a range
-# ("A–Ö"), an apostrophe or a unit.
+# Correct text also puts these between two words without a space.
+_JOINERS = frozenset("\u2013\u2014\u2019\u2026\u00a0")
 _EXPONENTS = frozenset("\u00b9\u00b2\u00b3")
-_JOINERS = frozenset("\u2013\u2014\u2019\u00a0")
 _OPENERS = frozenset(
     "\u201e\u201c\u2018\u201a\u00ab\u2039\u00a0\"'(["
 )
@@ -97,6 +96,8 @@ _BROKEN_LEADS = "\u00c3\u00c2\u00c4\u00c5\u0139\u0102"
 _CUT_OFF_RE = re.compile(
     rf"[{_BROKEN_LEADS}]|\u00e2[\u20ac\u201e\u2020\u2021\u2026\u2013\u201d]|\u00f0\u0178|\u0111\u017a"
 )
+# What is left of a dash or a quotation mark whose last characters were lost.
+_LAST_A_RE = re.compile(r"\u00e2(?![^\W\d_])")
 _C1_RE = re.compile(r"[\u0080-\u009f]")
 
 
@@ -124,8 +125,12 @@ def _decode_at(data: list[int], index: int) -> tuple[int, int] | None:
             low = 0xA0
         elif lead == 0xED:
             high = 0x9F
-    elif lead == 0xF0:
-        size, codepoint, low = 4, 0, 0x90
+    elif 0xF0 <= lead <= 0xF4:
+        size, codepoint = 4, lead & 0x07
+        if lead == 0xF0:
+            low = 0x90
+        elif lead == 0xF4:
+            high = 0x8F
     else:
         return None
     if index + size > len(data):
@@ -145,17 +150,23 @@ def _is_certain(
     """Whether a sequence can only be broken text, not correct writing.
 
     Correct text can hold the same characters: a quoted German letter, a
-    Swedish range from one letter to another, a Slovak word in capitals, French
-    guillemets after an accented letter. Those are never evidence. ``before``
-    is the character in front of the sequence, already repaired.
+    Swedish range from one letter to another, a Slovak word in capitals, a
+    capital letter in front of a no-break space, French guillemets after an
+    accented letter. Those are never evidence. ``before`` is the character in
+    front of the sequence, already repaired.
     """
     lead = data[start]
-    if lead in (0xE2, 0xF0):
-        return True
     end = start + size
     tail = value[start + 1 : end]
+    if size == 4:
+        return True
     if size == 3:
-        return any(not _is_letter(char) and char not in _TYPOGRAPHIC for char in tail)
+        if lead != 0xE2 and before >= "\u2e80":
+            return True
+        return tail[0] != "\u00a0" and any(
+            char not in _TYPOGRAPHIC and (lead == 0xE2 or not _is_letter(char))
+            for char in tail
+        ) and not (lead != 0xE2 and "\u20ac" in tail)
     if _is_lower(before):
         return True
     first = value[start]
@@ -163,6 +174,11 @@ def _is_certain(
     following = None
     if after and data[end] >= 0xC2 and (following := _decode_at(data, end)):
         after = chr(following[0])
+    if lead not in _LEADS_2 and (
+        before >= "\u0370" or following and following[0] >= 0x370
+    ):
+        # Two letters of another script in a row.
+        return True
     if _is_letter(tail):
         if _is_lower(tail) or first not in "\u00c4\u0139":
             # Accented capitals of other languages do precede such letters.
@@ -170,38 +186,59 @@ def _is_certain(
         return _is_lower(after)
     if tail not in _TYPOGRAPHIC or tail in _EXPONENTS and first != "\u00c5":
         return True
-    if tail in _JOINERS and first not in "\u00c3\u0102":
-        if _is_lower(after) and not (tail == "\u2019" and after == "s"):
-            return True
-    elif _is_letter(after):
+    if tail == "\u00a0":
+        # "MANH\u00c3 CEDO", "BL\u00c5 lampe", "\u00c5 v\u00e6re": a correct capital and a
+        # no-break space. Only the broken no-break space itself is told apart.
+        return first == "\u00c2" and not _is_letter(before) and before not in _OPENERS
+    if tail == "\u2026" and following and data[end] == 0xE2:
+        # The next broken character follows at once.
         return True
-    if first in "\u00c3\u0102":
-        if tail == "\u2026" and following and data[end] == 0xE2:
-            # The next broken character follows at once.
+    if tail in _JOINERS:
+        if tail == "\u2026" and _is_upper(before) and _is_lower(after):
             return True
+        return (
+            first in "\u00c3\u0102\u00c2"
+            and _is_lower(after)
+            and not _is_letter(before)
+            and before not in _OPENERS
+            and not (tail == "\u2019" and after == "s")
+        )
+    if _is_letter(after):
+        return True
+    if first in "\u00c3\u0102\u00c2":
         return not _is_upper(before) and before not in _OPENERS
-    if first == "\u00c2":
-        if before in _OPENERS:
-            return False
-        return tail in "\u00a0\u00b0" or not _is_upper(before)
     return False
 
 
-def _decode_pass(value: str, encoding: str) -> tuple[str, int, bool] | None:
-    """Undo one wrong decoding of the broken parts of a value.
+def _is_evidence(parts: list[str], index: int) -> bool:
+    """Whether a repaired character belongs to a word, a unit or is a symbol.
 
-    Returns the text, the number of repaired characters and whether they were
-    everything outside ASCII; ``None`` when that is not safe to say.
+    A letter standing on its own is usually shown on purpose, in a sentence
+    about broken characters.
+    """
+    char = parts[index]
+    if ord(char) >= 0x2000:
+        return True
+    around = (
+        parts[index - 1] if index else "",
+        parts[index + 1] if index + 1 < len(parts) else "",
+    )
+    if _is_letter(char):
+        return any(_is_letter(item) for item in around)
+    return any(item.isalnum() for item in around)
+
+
+def _decode_pass(value: str, encoding: str) -> tuple[str, int] | None:
+    """Undo one wrong decoding of a whole value.
+
+    Returns the text and the number of repaired characters; ``None`` when
+    anything outside ASCII is not certainly broken in the same way.
     """
     table = _TABLES[encoding]
     data = [ord(char) if char < "\x80" else table.get(char, -1) for char in value]
     parts: list[str] = []
-    repaired = 0
-    complete = True
-    certain = 0
-    doubtful = False
-    scripts = 0  # characters outside Latin text and symbols
-    single = 0  # those of two bytes
+    repaired: list[int] = []
+    scripts = 0  # letters of other scripts
     index = 0
     while index < len(value):
         if value[index] < "\x80":
@@ -210,18 +247,18 @@ def _decode_pass(value: str, encoding: str) -> tuple[str, int, bool] | None:
             continue
         decoded = _decode_at(data, index) if data[index] >= 0xC2 else None
         if decoded is None:
-            if value[index] in _BROKEN_LEADS:
-                # Half of a broken character, or a correct letter among broken
-                # ones: the original cannot be told exactly.
-                return None
-            parts.append(value[index])
-            complete = False
-            index += 1
-            continue
+            # A correct character among broken ones, or half of a broken one.
+            return None
         codepoint, size = decoded
         lead = data[index]
-        if codepoint in (0x2028, 0x2029) or codepoint & 0xFFFE in (0xFFFC, 0xFFFE):
-            # Lost characters, and line breaks that YAML would act on.
+        if (
+            0x2000 <= codepoint <= 0x200A
+            or codepoint in (0x2028, 0x2029)
+            or codepoint & 0xFFFE in (0xFFFC, 0xFFFE)
+            or codepoint > 0x1FFFF
+        ):
+            # Lost characters, spaces nobody types, and line breaks that YAML
+            # would act on.
             return None
         if size == 2 and lead not in _LEADS_2 and chr(codepoint) in table:
             # Marks such as "\u02c6" and "\u02dd": text broken twice.
@@ -232,33 +269,42 @@ def _decode_pass(value: str, encoding: str) -> tuple[str, int, bool] | None:
             if not 0x370 <= codepoint <= 0x45F:
                 return None
             scripts += 1
-            single += 1
         elif size == 3 and lead not in (0xE2, 0xEF):
-            scripts += 1
-        if _is_certain(value, data, index, size, parts[-1] if parts else ""):
-            certain += 1
-        elif lead in (0xC3, 0xC4, 0xC5):
-            doubtful = True
+            if not 0x1E00 <= codepoint <= 0x1EFF:
+                scripts += 1
+        # A character that was broken twice: both of its halves in a row.
+        rest = _decode_at(data, index + size) if index + size < len(data) else None
+        first_half = (
+            chr(codepoint) in _BROKEN_LEADS
+            and rest is not None
+            and rest[0] != 0xA0
+            and 0x80 <= table.get(chr(rest[0]), 0) < 0xC0
+        )
+        second_half = (
+            bool(repaired)
+            and repaired[-1] == len(parts) - 1
+            and parts[-1] in _BROKEN_LEADS
+            and 0x80 <= table.get(chr(codepoint), 0) < 0xC0
+        )
+        if not (first_half or second_half) and not _is_certain(
+            value, data, index, size, parts[-1] if parts else ""
+        ):
+            return None
+        repaired.append(len(parts))
         parts.append(chr(codepoint))
-        repaired += 1
         index += size
-    if not certain or doubtful:
+    if scripts == 1 or not any(_is_evidence(parts, item) for item in repaired):
+        # One letter of another script is no evidence.
         return None
-    if not complete and (scripts or certain < repaired):
-        return None
-    if single == scripts == 1:
-        # One Greek or Cyrillic letter is no evidence.
-        return None
-    return "".join(parts), repaired, complete
+    return "".join(parts), len(repaired)
 
 
-def _is_leftover(value: str, *, repaired: bool = False) -> bool:
-    """Whether a value still holds broken or lost characters.
+def _is_leftover(value: str) -> bool:
+    """Whether a repaired value still holds a trace of damage.
 
-    After a repair even a doubtful remainder counts: the repair would have
-    stopped halfway.
+    Even a doubtful one counts: the repair would have stopped halfway.
     """
-    if _C1_RE.search(value) or "\ufffd" in value:
+    if _C1_RE.search(value) or "\ufffd" in value or _LAST_A_RE.search(value):
         return True
     for match in _CUT_OFF_RE.finditer(value):
         if len(match.group()) == 2 or (
@@ -270,93 +316,134 @@ def _is_leftover(value: str, *, repaired: bool = False) -> bool:
     for table in _TABLES.values():
         data = [table.get(char, 0) for char in value]
         for index, byte in enumerate(data):
-            if byte >= 0xC2 and (decoded := _decode_at(data, index)) is not None:
-                if repaired or _is_certain(
-                    value, data, index, decoded[1], value[index - 1] if index else ""
-                ):
-                    return True
+            if byte >= 0xC2 and _decode_at(data, index) is not None:
+                return True
     return False
+
+
+# Text shown between quotation marks inside a longer one.
+_QUOTED_RE = re.compile(r"\"[^\"]*\"|(^|[\W_])'[^']*'(?![^\W_])")
 
 
 def _repair_encoding(value: str) -> tuple[str, str] | None:
     """Return the exact original text and the method, or ``None``.
 
     A repair is all or nothing: when any part would stay broken, or could just
-    as well be correct text, the value is left as it is.
+    as well be correct text, the value is left as it is. So is a value that
+    only quotes broken characters.
     """
     if value.isascii() or "\ufffd" in value or not _PAIR_RE.search(value):
         return None
+    if _QUOTED_RE.sub(r"\1", value).isascii() and not _QUOTED_RE.fullmatch(value):
+        return None
     text = value
-    method = "pattern-replace"
-    for step in range(4):
-        best: tuple[str, int, bool] | None = None
+    method = ""
+    for _step in range(4):
+        best: tuple[str, int] | None = None
         for encoding in _ENCODINGS:
             result = _decode_pass(text, encoding)
             if result is not None and (best is None or result[1] > best[1]):
                 best = result
-                if step == 0:
-                    method = f"{encoding}-roundtrip" if result[2] else "pattern-replace"
+                if text is value:
+                    method = f"{encoding}-roundtrip"
         if best is None:
             break
         text = best[0]
-    if text == value or _is_leftover(text, repaired=True):
+    if text == value or _is_leftover(text):
         return None
     return text, method
 
 
-def _decode_python_escapes(value: str, *, yaml_line: bool = False) -> str:
+# A key and the anchor or tag in front of its value.
+_YAML_PREFIX_RE = re.compile(r"[^:]*:\s*(?:[&!]\S*\s+)*")
+_YAML_QUOTED_RE = re.compile(r"([\"'])(.*)\1(\s*(?:#.*)?)")
+_ESCAPE_CLASS_RE = re.compile(r"\[[^\]]*\\[uU][^\]]*\]")
+
+
+def _decode_python_escapes(value: str) -> str:
     """Decode literal ``\\uXXXX`` escapes, all of them or none.
 
-    In a YAML line an escape is left alone where it is already correct (a
-    double-quoted scalar, a template) and where the character it stands for
-    could change the meaning of the line.
+    ASCII characters are never written as an escape by accident, so one of
+    them, a character class or an escape on its own means intended code.
     """
-    if "\\" not in value:
-        return value
-    if yaml_line and (
-        re.match(r'[^:]*:\s*"', value) or "{{" in value or "{%" in value
+    if (
+        "\\" not in value
+        or not value.isascii()
+        or "{{" in value
+        or "{%" in value
+        or _ESCAPE_CLASS_RE.search(value)
+        or (_QUOTED_RE.search(value) and not _ESCAPE_RE.search(_QUOTED_RE.sub(r"\1", value)))
     ):
         return value
-    safe = True
-
-    def decode(match: re.Match[str]) -> str:
-        nonlocal safe
+    parts: list[str] = []
+    decoded: list[int] = []
+    position = 0
+    for match in _ESCAPE_RE.finditer(value):
         codepoint = int(match.group(1) or match.group(2), 16)
         slashes = len(match.group(0)) - (9 if match.group(1) else 5)
         if (
             slashes != 1
             or codepoint > 0x10FFFF
-            or codepoint < 0x20
-            or codepoint == 0x5C
-            or 0x7F <= codepoint < 0xA0
+            or codepoint < 0xA0
             or 0x2028 <= codepoint <= 0x202E
             or 0x2066 <= codepoint <= 0x2069
             or 0xD800 <= codepoint <= 0xDFFF
             or codepoint in (0xFEFF, 0xFFFD)
             or codepoint & 0xFFFE == 0xFFFE
-            or yaml_line and codepoint < 0x80 and not chr(codepoint).isalnum()
         ):
-            safe = False
-            return match.group(0)
-        return chr(codepoint)
+            return value
+        parts.extend(value[position : match.start()])
+        decoded.append(len(parts))
+        parts.append(chr(codepoint))
+        position = match.end()
+    parts.extend(value[position:])
+    if not any(_is_evidence(parts, item) for item in decoded):
+        return value
+    text = "".join(parts)
+    # Escapes of broken characters are not a text either.
+    return value if _is_leftover(text) else text
 
-    fixed = _ESCAPE_RE.sub(decode, value)
-    return fixed if safe else value
 
-
-def _repair(value: str, *, yaml_line: bool = False) -> tuple[str, str]:
+def _repair(value: str) -> tuple[str, str]:
     repaired = _repair_encoding(value)
-    text, method = repaired or (value, "pattern-replace")
-    if repaired is None and _is_leftover(value):
-        return value, method
-    return _decode_python_escapes(text, yaml_line=yaml_line), method
+    if repaired is not None:
+        # Escapes next to broken characters: two kinds of damage, no repair.
+        return (value, "") if _ESCAPE_RE.search(value) else repaired
+    return _decode_python_escapes(value), "pattern-replace"
+
+
+def _repair_yaml_line(line: str) -> str:
+    """Repair the value of a ``key: value`` line, or return the line as it is.
+
+    The quotation marks around the value are not part of the text, and between
+    double ones YAML itself decodes escapes.
+    """
+    prefix = _YAML_PREFIX_RE.match(line)
+    start = prefix.end() if prefix else 0
+    value = line[start:]
+    quoted = _YAML_QUOTED_RE.fullmatch(value)
+    if quoted:
+        mark, value, rest = quoted.groups()
+        if not rest.isascii():
+            return line
+    fixed, _method = _repair(value)
+    if fixed == value or (
+        value.isascii() and (value.startswith('"') or quoted and mark == '"')
+    ):
+        return line
+    return line[:start] + (f"{mark}{fixed}{mark}{rest}" if quoted else fixed)
+
+
+def may_be_broken(value: str) -> bool:
+    """Whether any version of this integration could have replaced a value."""
+    return bool(_PAIR_RE.search(value) or _ESCAPE_RE.search(value))
 
 
 def fix_mojibake(value: str, *, yaml_line: bool = False) -> str:
     """Return the exact original text, or the value unchanged."""
     if not value or not isinstance(value, str):
         return value
-    return _repair(value, yaml_line=yaml_line)[0]
+    return _repair_yaml_line(value) if yaml_line else _repair(value)[0]
 
 
 def detect_mojibake(value: str) -> dict[str, Any] | None:

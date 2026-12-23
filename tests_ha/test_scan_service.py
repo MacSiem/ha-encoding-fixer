@@ -118,7 +118,7 @@ async def test_binary_sensor_is_opt_in_and_follows_scans(hass: HomeAssistant) ->
 async def test_service_stays_after_unload_and_is_translated(hass: HomeAssistant) -> None:
     entry = await _setup(hass)
     assert hass.services.has_service(DOMAIN, "scan")
-    for language, name in (("en", "Scan for mojibake"), ("pl", "Skanuj w poszukiwaniu błędów kodowania")):
+    for language, name in (("en", "Find broken characters"), ("pl", "Znajdź krzaczki zamiast polskich liter")):
         services = await async_get_translations(hass, language, "services", [DOMAIN])
         assert services[f"component.{DOMAIN}.services.scan.name"] == name
         assert f"component.{DOMAIN}.services.scan.fields.targets.name" in services

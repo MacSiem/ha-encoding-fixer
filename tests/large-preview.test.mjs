@@ -19,7 +19,7 @@ test('truncated preview tells the user to apply and preview again', async () => 
     await card._preview();
     const warning = card.shadowRoot.querySelector('[data-truncated]');
     assert.ok(warning, 'truncation warning is shown');
-    assert.match(warning.textContent, /first 3 of 2500 findings\. Apply them, then create a new preview for the rest\./);
+    assert.match(warning.textContent, /first 3 of 2500 results\. Fix them, then check again for the rest\./);
     assert.equal(card._selectedChanges.size, 3);
     card.hass = { ...card.hass, language: 'pl' };
     assert.match(card.shadowRoot.querySelector('[data-truncated]').textContent, /3 z 2500/);

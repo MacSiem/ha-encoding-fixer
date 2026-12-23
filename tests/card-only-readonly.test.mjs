@@ -95,7 +95,7 @@ test('the check reads only Home Assistant registries and dashboards, and writes 
     const configs = ws.filter((command) => command.type === 'lovelace/config').map((command) => command.url_path ?? null);
     assert.deepEqual(configs, [null, 'dom'], 'the default dashboard and storage dashboards only');
     const root = card.shadowRoot;
-    assert.match(root.querySelector('[data-local-count]').textContent, /Findings: 8/);
+    assert.match(root.querySelector('[data-local-count]').textContent, /Found: 8 places/);
     const rows = [...root.querySelectorAll('[data-local-finding]')].map((row) => [
       row.querySelector('strong').textContent, row.querySelector('.before').textContent, row.querySelector('.after').textContent]);
     assert.deepEqual(rows, [
@@ -110,7 +110,7 @@ test('the check reads only Home Assistant registries and dashboards, and writes 
     ]);
     assert.equal(root.querySelectorAll('[data-action="apply"],[data-action="preview"],[data-action="restore"],input[type=checkbox]').length, 0, 'no repair control');
     const note = root.querySelector('[data-repair-needs-integration]');
-    assert.match(note.textContent, /Repair with a backup and rollback needs the integration/);
+    assert.match(note.textContent, /Fixing needs the integration/);
     assert.equal(note.querySelector('a').getAttribute('href'), 'https://github.com/MacSiem/ha-encoding-fixer#move-to-the-integration');
     assert.equal(root.querySelectorAll('[data-local-partial]').length, 0);
   } finally { dom.window.close(); }
@@ -122,7 +122,7 @@ test('a source that cannot be read makes the result partial and names it', async
   try {
     await card._localScan();
     assert.match(card.shadowRoot.querySelector('[data-local-partial]').textContent, /could not be read: device names/);
-    assert.match(card.shadowRoot.querySelector('[data-local-count]').textContent, /Findings: 7/);
+    assert.match(card.shadowRoot.querySelector('[data-local-count]').textContent, /Found: 7 places/);
   } finally { dom.window.close(); }
 });
 
@@ -134,7 +134,7 @@ test('clean names: a calm result, translated', async () => {
   const { dom, card } = setup({ data, language: 'pl', storage: { 'ha-encoding-fixer-integration-notified': '6.4' } });
   try {
     await card._localScan();
-    assert.match(card.shadowRoot.querySelector('[data-local-count]').textContent, /nie znaleziono błędnych znaków/);
+    assert.match(card.shadowRoot.querySelector('[data-local-count]').textContent, /Nie znaleziono krzaczków/);
     assert.equal(card.shadowRoot.querySelectorAll('[data-repair-needs-integration]').length, 0);
   } finally { dom.window.close(); }
 });
@@ -156,7 +156,7 @@ test('flag on, no integration, administrator: the note and exactly one notificat
     const root = first.card.shadowRoot;
     const info = root.querySelector('[data-integration-info]');
     assert.ok(info, 'note shown');
-    for (const feature of [/dated backup, verification and automatic rollback/, /YAML files/, /restoring a backup/, /scan action/, /sidebar panel/, /Further development and support continue in the integration/]) {
+    for (const feature of [/fixing, with a backup and Undo/, /checking files/, /restoring a backup/, /checking from an automation/, /a page in the sidebar/, /New features come only to the integration/]) {
       assert.match(info.textContent, feature);
     }
     assert.equal(info.querySelector('a').getAttribute('href'), 'https://github.com/MacSiem/ha-encoding-fixer#move-to-the-integration');
@@ -227,7 +227,7 @@ test('household member: nothing shown, nothing called, the check does nothing', 
       assert.deepEqual(services, []);
       const root = card.shadowRoot;
       assert.equal(root.querySelectorAll('[data-integration-info],[data-local-check],[data-local-finding]').length, 0);
-      assert.match(root.textContent, /Administrator access required/);
+      assert.match(root.textContent, /Only an administrator can use this/);
     } finally { dom.window.close(); }
   }
 });

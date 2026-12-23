@@ -24,7 +24,7 @@ for (const action of ['apply', 'restore']) {
         card._selectedBackup = 'qa-backup'; card._restoreConfirmed = true;
         await card[`_${action}`]();
         assert.equal(card._notice.kind, 'error');
-        assert.doesNotMatch(card.shadowRoot.textContent, /verified (targets|files): 0/);
+        assert.doesNotMatch(card.shadowRoot.textContent, /(Fixed|Restored) 0/);
       } finally { dom.window.close(); }
     }
   });

@@ -279,13 +279,13 @@ class RestoreRepairTests(unittest.TestCase):
             service = ws.EncodingFixerWorkflow(hass)
             admin = types.SimpleNamespace(user=types.SimpleNamespace(id="admin-1", is_admin=True))
             with mock.patch.object(
-                ws.backup, "restore_backup", side_effect=backup.RollbackIncomplete("x")
+                ws.backup, "restore_backup", side_effect=backup.RollbackIncomplete("20261216-101010")
             ):
                 with self.assertRaises(ws.workflow.WorkflowError) as err:
                     asyncio.run(service.async_restore(admin, backup_id, "operation-restore-0001", True))
             self.assertEqual(err.exception.code, "rollback_failed")
             issue = ws.ir.issues[(ws.DOMAIN, "rollback_failed")]
-            self.assertEqual(issue["translation_placeholders"], {"backup_id": backup_id})
+            self.assertEqual(issue["translation_placeholders"], {"backup_id": "20261216-101010"})
             asyncio.run(service.async_restore(admin, backup_id, "operation-restore-0002", True))
             self.assertEqual(ws.ir.issues, {})
 

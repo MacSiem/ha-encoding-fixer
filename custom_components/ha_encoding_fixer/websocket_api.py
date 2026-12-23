@@ -46,6 +46,9 @@ UNDO_GRACE_SECONDS = 15
 # Repairs entry raised only when an automatic rollback could not be verified:
 # then the administrator has to act (restore the dated backup).
 ISSUE_ROLLBACK_FAILED = "rollback_failed"
+# Raised at start-up when Home Assistant was stopped while several files or
+# names were being written: says which files were written and which were not.
+ISSUE_INTERRUPTED = "interrupted"
 # Answer of every command and action while no config entry is loaded. The key
 # is translated in translations/*.json; permissions are always checked first.
 NOT_LOADED = "not_loaded"
@@ -83,7 +86,7 @@ def _activation_advice(file_target_ids: list[str]) -> dict[str, Any]:
     return {"restart_recommended": bool(targets), "reload_domains": []}
 
 
-def _report_rollback_failed(hass: HomeAssistant, backup_id: str | None) -> None:
+def _report_rollback_failed(hass: HomeAssistant, backup_id: str) -> None:
     """Tell the administrator in Repairs that data may be half-changed."""
     try:
         ir.async_create_issue(
@@ -94,17 +97,47 @@ def _report_rollback_failed(hass: HomeAssistant, backup_id: str | None) -> None:
             is_persistent=True,
             severity=ir.IssueSeverity.ERROR,
             translation_key=ISSUE_ROLLBACK_FAILED,
-            translation_placeholders={"backup_id": backup_id or "-"},
+            translation_placeholders={"backup_id": backup_id},
         )
     except Exception:  # noqa: BLE001 - reporting must not hide the real error
         _LOGGER.warning("Encoding Fixer could not create the Repairs entry")
 
 
-def _clear_rollback_failed(hass: HomeAssistant) -> None:
+def _clear_issues(hass: HomeAssistant, *issue_ids: str) -> None:
+    for issue_id in issue_ids:
+        try:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+async def async_report_interrupted(hass: HomeAssistant) -> None:
+    """At start-up: say in Repairs what an interrupted operation left behind."""
     try:
-        ir.async_delete_issue(hass, DOMAIN, ISSUE_ROLLBACK_FAILED)
-    except Exception:  # noqa: BLE001
-        pass
+        found = await hass.async_add_executor_job(backup.interrupted_operation, hass)
+        if found is not None:
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                ISSUE_INTERRUPTED,
+                is_fixable=False,
+                is_persistent=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=(
+                    "interrupted_fix" if found["action"] == "fix" else "interrupted_restore"
+                ),
+                translation_placeholders={
+                    "backup_id": found["backup_id"],
+                    "done": "\n".join(f"- {path}" for path in found["done"]) or "-",
+                    "left": "\n".join(f"- {path}" for path in found["left"]) or "-",
+                    "names": str(found["names"]),
+                },
+            )
+        await hass.async_add_executor_job(backup.end_operation, hass)
+    except FileNotFoundError:
+        pass  # no copy was ever made
+    except Exception:  # noqa: BLE001 - never a reason not to start
+        _LOGGER.warning("Encoding Fixer could not check for an interrupted operation")
 
 
 def _requires_active(method):
@@ -273,6 +306,36 @@ class EncodingFixerWorkflow:
         if record["error"]:
             raise workflow.WorkflowError(str(record["error"]))
         return deepcopy(record["result"])
+
+    @asynccontextmanager
+    async def _noted(
+        self, action: str, backup_id: str, plans: list[dict[str, Any]], names: int
+    ):
+        """Keep a note on disk while more than one file or name is written."""
+        if len(plans) + names < 2:
+            yield
+            return
+        try:
+            await self.hass.async_add_executor_job(
+                backup.begin_operation,
+                self.hass,
+                action,
+                backup_id,
+                {
+                    plan["relative_path"]: (plan["updated"], plan["mode"])
+                    for plan in plans
+                },
+                names,
+            )
+        except (OSError, ValueError) as err:
+            raise workflow.WorkflowError("write_failed") from err
+        try:
+            yield
+        finally:
+            try:
+                await self.hass.async_add_executor_job(backup.end_operation, self.hass)
+            except OSError:
+                _LOGGER.warning("Encoding Fixer could not remove its operation note")
 
     async def _async_prune_backups(self, *protected: str) -> None:
         """Apply backup retention after a verified operation; never fail it."""
@@ -667,44 +730,45 @@ class EncodingFixerWorkflow:
                         backup_id,
                         ENTITY_REGISTRY_STORAGE,
                     )
-                applied_entities = await self._async_apply_entities(entity_changes)
-                commit_task = asyncio.ensure_future(
-                    self.hass.async_add_executor_job(
-                        workflow.commit_file_transaction,
-                        self.hass,
-                        plans,
-                    )
-                )
-                try:
-                    # Keep the executor result alive if the WebSocket task is
-                    # cancelled. A thread cannot be stopped safely mid-replace;
-                    # cancellation therefore waits for it and restores both the
-                    # file and entity halves before it propagates.
-                    file_results = await asyncio.shield(commit_task)
-                except asyncio.CancelledError as cancel_err:
-                    cleanup_task = asyncio.create_task(
-                        self._async_cleanup_cancelled_apply(
-                            commit_task,
+                async with self._noted("fix", backup_id, plans, len(entity_changes)):
+                    applied_entities = await self._async_apply_entities(entity_changes)
+                    commit_task = asyncio.ensure_future(
+                        self.hass.async_add_executor_job(
+                            workflow.commit_file_transaction,
+                            self.hass,
                             plans,
-                            applied_entities,
                         )
                     )
-                    while not cleanup_task.done():
-                        try:
-                            await asyncio.shield(cleanup_task)
-                        except asyncio.CancelledError:
-                            continue
-                    cleanup_ok = cleanup_task.result()
-                    if not cleanup_ok:
-                        _LOGGER.error(
-                            "Encoding Fixer cancellation cleanup failed (rollback_failed)"
+                    try:
+                        # Keep the executor result alive if the WebSocket task is
+                        # cancelled. A thread cannot be stopped safely mid-replace;
+                        # cancellation therefore waits for it and restores both the
+                        # file and entity halves before it propagates.
+                        file_results = await asyncio.shield(commit_task)
+                    except asyncio.CancelledError as cancel_err:
+                        cleanup_task = asyncio.create_task(
+                            self._async_cleanup_cancelled_apply(
+                                commit_task,
+                                plans,
+                                applied_entities,
+                            )
                         )
-                        _report_rollback_failed(self.hass, backup_id)
-                    raise cancel_err
-                except Exception as err:  # noqa: BLE001
-                    if not await self._async_rollback_entities(applied_entities):
-                        raise workflow.WorkflowError("rollback_failed") from err
-                    raise
+                        while not cleanup_task.done():
+                            try:
+                                await asyncio.shield(cleanup_task)
+                            except asyncio.CancelledError:
+                                continue
+                        cleanup_ok = cleanup_task.result()
+                        if not cleanup_ok:
+                            _LOGGER.error(
+                                "Encoding Fixer cancellation cleanup failed (rollback_failed)"
+                            )
+                            _report_rollback_failed(self.hass, backup_id)
+                        raise cancel_err
+                    except Exception as err:  # noqa: BLE001
+                        if not await self._async_rollback_entities(applied_entities):
+                            raise workflow.WorkflowError("rollback_failed") from err
+                        raise
 
                 entity_results = [
                     {
@@ -723,6 +787,7 @@ class EncodingFixerWorkflow:
                     "expires_monotonic": time.monotonic()
                     + UNDO_SECONDS
                     + UNDO_GRACE_SECONDS,
+                    "backup_id": backup_id,
                     "plans": plans,
                     "entities": list(applied_entities),
                 }
@@ -730,7 +795,8 @@ class EncodingFixerWorkflow:
                     "status": "success",
                     "operation_id": operation_id,
                     "backup_id": backup_id,
-                    "changed": len(file_results) + len(entity_results),
+                    # Lines and names, as counted in the preview.
+                    "changed": len(selected_ids),
                     "failed": 0,
                     "results": [*file_results, *entity_results],
                     "undo_seconds": UNDO_SECONDS,
@@ -745,6 +811,7 @@ class EncodingFixerWorkflow:
                     result=result,
                 )
                 await self._async_prune_backups(backup_id)
+                _clear_issues(self.hass, ISSUE_INTERRUPTED)
                 return result
             except workflow.WorkflowError as err:
                 self._remember_operation(
@@ -753,7 +820,7 @@ class EncodingFixerWorkflow:
                     fingerprint,
                     error=err.code,
                 )
-                if err.code == "rollback_failed":
+                if err.code == "rollback_failed" and backup_id:
                     _report_rollback_failed(self.hass, backup_id)
                 raise
             except Exception as err:  # noqa: BLE001
@@ -780,22 +847,25 @@ class EncodingFixerWorkflow:
             {**item, "before": item["after"], "after": item["before"]}
             for item in record["entities"]
         ]
-        try:
-            applied_entities = await self._async_apply_entities(inverted_entities)
-        except workflow.WorkflowError as err:
-            if err.code == "stale_preview":
-                raise workflow.WorkflowError("undo_conflict") from err
-            raise
-        try:
-            await self.hass.async_add_executor_job(
-                workflow.commit_file_transaction, self.hass, inverted_plans
-            )
-        except Exception as err:  # noqa: BLE001
-            if not await self._async_rollback_entities(applied_entities):
-                raise workflow.WorkflowError("rollback_failed") from err
-            if isinstance(err, workflow.WorkflowError) and err.code == "stale_preview":
-                raise workflow.WorkflowError("undo_conflict") from err
-            raise
+        async with self._noted(
+            "undo", record["backup_id"], inverted_plans, len(inverted_entities)
+        ):
+            try:
+                applied_entities = await self._async_apply_entities(inverted_entities)
+            except workflow.WorkflowError as err:
+                if err.code == "stale_preview":
+                    raise workflow.WorkflowError("undo_conflict") from err
+                raise
+            try:
+                await self.hass.async_add_executor_job(
+                    workflow.commit_file_transaction, self.hass, inverted_plans
+                )
+            except Exception as err:  # noqa: BLE001
+                if not await self._async_rollback_entities(applied_entities):
+                    raise workflow.WorkflowError("rollback_failed") from err
+                if isinstance(err, workflow.WorkflowError) and err.code == "stale_preview":
+                    raise workflow.WorkflowError("undo_conflict") from err
+                raise
         return [_file_target_id(plan["relative_path"]) for plan in inverted_plans]
 
     @_requires_active
@@ -846,14 +916,15 @@ class EncodingFixerWorkflow:
                 )
                 self._remember_operation(owner, operation_id, fingerprint, error=code)
                 if code == "rollback_failed":
-                    _report_rollback_failed(self.hass, None)
+                    _report_rollback_failed(self.hass, record["backup_id"])
                 if cancellation is not None:
                     raise cancellation from err
                 raise workflow.WorkflowError(code) from err
             result = {
                 "status": "success",
                 "operation_id": operation_id,
-                "undone": len(record["plans"]) + len(record["entities"]),
+                "undone": sum(len(plan["change_ids"]) for plan in record["plans"])
+                + len(record["entities"]),
                 **_activation_advice(file_target_ids),
             }
             self._remember_operation(owner, operation_id, fingerprint, result=result)
@@ -998,14 +1069,15 @@ class EncodingFixerWorkflow:
                 await self._async_prune_backups(
                     backup_id, restored["rollback_backup_id"]
                 )
-                _clear_rollback_failed(self.hass)
+                _clear_issues(self.hass, ISSUE_ROLLBACK_FAILED, ISSUE_INTERRUPTED)
                 if cancellation is not None:
                     raise cancellation
                 return result
             except Exception as err:  # noqa: BLE001
                 if isinstance(err, backup.RollbackIncomplete):
                     code = "rollback_failed"
-                    _report_rollback_failed(self.hass, backup_id)
+                    # The files as they were before this restore.
+                    _report_rollback_failed(self.hass, err.backup_id)
                 elif isinstance(err, backup.RestoreStale):
                     code = "stale_restore_preview"
                 elif isinstance(err, backup.ReadOnlyTarget):
