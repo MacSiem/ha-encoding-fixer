@@ -54,6 +54,10 @@ class RestoreStale(OSError):
     """The copy or a target file is not what the restore preview showed."""
 
 
+class ReadOnlyTarget(OSError):
+    """The administrator made the target file read-only."""
+
+
 @dataclass(frozen=True)
 class BackupCopy:
     """A copied file inside one timestamped backup directory."""
@@ -166,6 +170,7 @@ def _ensure_safe_parent(root: Path, relative_path: str) -> Path:
             info = current.lstat()
         except FileNotFoundError:
             current.mkdir(mode=0o700)
+            _fsync_directory(current.parent)
             info = current.lstat()
         if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
             raise OSError("unsafe parent directory")
@@ -190,13 +195,71 @@ def _read_regular(path: Path) -> tuple[bytes, int]:
         os.close(descriptor)
 
 
+def _fsync_directory(path: Path) -> None:
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def ensure_writable(path: Path) -> None:
+    """Reject an existing file its owner protected against writing.
+
+    Replacing a file needs only a writable directory, and root passes every
+    permission check, so the protection has to be read from the mode.
+    """
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    if not info.st_mode & 0o222 or not os.access(path, os.W_OK):
+        raise ReadOnlyTarget("target is read-only")
+
+
+def ensure_writable_config_file(hass: Any, relative_path: str) -> None:
+    """Reject a read-only config file before anything is written."""
+    ensure_writable(
+        _assert_no_symlink_path(_config_root(hass), relative_path, regular=True)
+    )
+
+
+def _keep_owner(descriptor: int, path: Path) -> None:
+    """Give a new file the owner of the file it replaces.
+
+    A replaced file never changes hands silently: without the right to keep the
+    owner the write fails before anything is replaced.
+    """
+    try:
+        wanted = path.lstat()
+    except FileNotFoundError:
+        return
+    created = os.fstat(descriptor)
+    if (created.st_uid, created.st_gid) != (wanted.st_uid, wanted.st_gid):
+        os.fchown(descriptor, wanted.st_uid, wanted.st_gid)
+
+
+def _copy_owner(source: Path, created: Path) -> None:
+    """Give a file created from a copy the owner of its source, if allowed."""
+    wanted = source.lstat()
+    info = created.lstat()
+    if (info.st_uid, info.st_gid) == (wanted.st_uid, wanted.st_gid):
+        return
+    try:
+        os.chown(created, wanted.st_uid, wanted.st_gid, follow_symlinks=False)
+        # Changing the owner can clear mode bits.
+        os.chmod(created, stat.S_IMODE(info.st_mode))
+    except OSError:
+        pass
+
+
 def _atomic_write(path: Path, data: bytes, mode: int = 0o600) -> None:
     """Write and fsync a regular file via a same-directory atomic replace."""
     parent_info = path.parent.lstat()
     if stat.S_ISLNK(parent_info.st_mode) or not stat.S_ISDIR(parent_info.st_mode):
         raise OSError("unsafe destination directory")
     descriptor, temp_name = tempfile.mkstemp(
-        prefix=f".{path.name}.",
+        prefix=".encoding-fixer-",
         suffix=".tmp",
         dir=path.parent,
     )
@@ -205,14 +268,12 @@ def _atomic_write(path: Path, data: bytes, mode: int = 0o600) -> None:
         with os.fdopen(descriptor, "wb", closefd=True) as handle:
             handle.write(data)
             handle.flush()
+            _keep_owner(handle.fileno(), path)
+            # After the owner: changing it can clear mode bits.
+            os.fchmod(handle.fileno(), mode)
             os.fsync(handle.fileno())
-        os.chmod(temp_path, mode)
         os.replace(temp_path, path)
-        directory_fd = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
+        _fsync_directory(path.parent)
     finally:
         if temp_path.exists():
             temp_path.unlink()
@@ -253,9 +314,12 @@ def create_backup_dir(hass: Any, now: datetime | None = None) -> str:
         backup_root = backup_parent / backup_id
         try:
             backup_root.mkdir(mode=0o700, parents=True, exist_ok=False)
-            return backup_id
         except FileExistsError:
             continue
+        # The copy must survive a power cut that the repaired file survives.
+        _fsync_directory(backup_parent)
+        _fsync_directory(config_root)
+        return backup_id
     raise FileExistsError("Could not allocate a unique timestamped backup dir")
 
 
@@ -287,6 +351,7 @@ def copy_file_to_backup(
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(str(destination.relative_to(config_root)))
     _atomic_write(destination, data, mode)
+    _copy_owner(source, destination)
     return BackupCopy(
         backup_id=backup_id,
         relative_path=safe_relative_path,
@@ -316,6 +381,7 @@ def restore_file_from_backup(
         safe_relative_path,
         regular=False,
     )
+    ensure_writable(target)
     _atomic_write(target, data, mode)
     verified = _read_regular(target)
     if (data, mode) != verified:
@@ -657,6 +723,8 @@ def _plan_restore(
                 regular=False,
             )
             original = _read_regular(target) if target.exists() else None
+            if original is not None and original != (data, source_mode):
+                ensure_writable(target)
             plans.append(
                 {
                     "relative_path": relative_path,
@@ -783,6 +851,8 @@ def restore_backup(
                 raise OSError("target changed")
             changed.append(plan)
             _atomic_write(target, plan["data"], plan["mode"])
+            if plan["original"] is None:
+                _copy_owner(source, target)
             verified = _read_regular(plan["target"])
             if verified != (plan["data"], plan["mode"]):
                 raise OSError("restore verification failed")

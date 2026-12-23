@@ -7,6 +7,7 @@ import hmac
 import secrets
 from collections import defaultdict
 from copy import deepcopy
+from functools import cache
 from pathlib import Path
 from typing import Any, Callable
 
@@ -21,30 +22,38 @@ class WorkflowError(Exception):
         self.code = code
 
 
+@cache
+def _yaml_loader() -> type:
+    """Return PyYAML's safe loader, the base of Home Assistant's own one.
+
+    Home Assistant's tags (``!secret``, ``!include`` and others) are accepted
+    without being followed: Home Assistant's loader would open ``secrets.yaml``
+    and every included file, and reject a correct file because of them.
+    """
+    import yaml
+
+    class SyntaxLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
+        """Checks one document and reads nothing else."""
+
+    SyntaxLoader.add_multi_constructor("!", lambda _loader, _suffix, _node: None)
+    return SyntaxLoader
+
+
 def validate_yaml_bytes(
-    config_root: Path,
+    _config_root: Path,
     _relative_path: str,
     content: bytes,
 ) -> None:
-    """Validate YAML syntax with Home Assistant's annotated YAML parser."""
+    """Validate the YAML of one file without opening any other file."""
     try:
         text = content.decode("utf-8")
     except UnicodeDecodeError as err:
         raise WorkflowError("invalid_utf8") from err
 
     try:
-        from homeassistant.util.yaml import Secrets, parse_yaml
+        import yaml
 
-        parse_yaml(text, Secrets(config_root))
-    except ImportError:
-        # Pure unit tests do not import Home Assistant. PyYAML's compose step is
-        # syntax-only and never constructs or executes tagged objects.
-        try:
-            import yaml
-
-            yaml.compose(text, Loader=yaml.SafeLoader)
-        except Exception as err:  # noqa: BLE001
-            raise WorkflowError("invalid_yaml") from err
+        yaml.load(text, Loader=_yaml_loader())  # noqa: S506 - a safe loader
     except Exception as err:  # noqa: BLE001 - never expose parser/file details
         raise WorkflowError("invalid_yaml") from err
 
@@ -173,6 +182,9 @@ def prepare_file_transaction(
     for relative_path, file_changes in sorted(grouped.items()):
         try:
             original, mode = backup.read_config_file(hass, relative_path)
+            backup.ensure_writable_config_file(hass, relative_path)
+        except backup.ReadOnlyTarget as err:
+            raise WorkflowError("read_only_target") from err
         except (OSError, ValueError) as err:
             raise WorkflowError("unsafe_or_unavailable_target") from err
         if hashlib.sha256(original).hexdigest() != preview["source_hashes"].get(

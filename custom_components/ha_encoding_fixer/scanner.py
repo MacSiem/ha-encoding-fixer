@@ -34,144 +34,336 @@ TARGET_CATALOG = {
 }
 DEFAULT_TARGET_IDS = tuple(TARGET_CATALOG)
 
-_MOJIBAKE_MARKERS = (
-    "Ã",
-    "Â",
-    "Ä",
-    "Å",
-    "Ð",
-    "Ñ",
-    "â",
-    "ð",
-    "Ÿ",
-    "Ĺ",
-    "đź",
-    "�",
-)
 _SUSPICIOUS_RE = re.compile(r"[\u00C3\u00C4\u00C5][\u0080-\u00BF]")
-_PY_U8_RE = re.compile(r"\\U([0-9A-Fa-f]{8})")
-_PY_U4_RE = re.compile(r"\\u([0-9A-Fa-f]{4})")
+_ESCAPE_RE = re.compile(r"\\+(?:U([0-9A-Fa-f]{8})|u([0-9A-Fa-f]{4}))")
 _SAFE_TEXT_KEY_RE = re.compile(
     r"^\s*(?:-\s*)?(?:name|friendly_name|alias|title|description|message|label|emoji)\s*:",
     re.IGNORECASE,
 )
 
 
-def _characters_to_map() -> str:
-    chars = [
-        *(chr(cp) for cp in range(0x00A0, 0x0180)),
-        *(chr(cp) for cp in range(0x2000, 0x2070)),
-        *(chr(cp) for cp in range(0x2190, 0x2200)),
-        *(chr(cp) for cp in range(0x2300, 0x2400)),
-        *(chr(cp) for cp in range(0x2500, 0x27C0)),
-        *(chr(cp) for cp in range(0xFE00, 0xFE10)),
-        *(chr(cp) for cp in range(0x1F300, 0x1FB00)),
-    ]
-    return "".join(chars)
+_ENCODINGS = ("latin-1", "cp1252", "cp1250")
 
 
-def _build_mojibake_map() -> dict[str, str]:
-    mapping: dict[str, str] = {}
-    for char in _characters_to_map():
-        raw = char.encode("utf-8")
-        for encoding in ("latin-1", "cp1252", "cp1250"):
-            try:
-                broken = raw.decode(encoding)
-            except UnicodeDecodeError:
-                continue
-            if broken != char:
-                mapping.setdefault(broken, char)
+def _byte_table(encoding: str) -> dict[str, int]:
+    """Map a character to the byte (0x80-0xFF) it was decoded from.
 
-    # A few common two-pass artifacts are easier to keep explicit.
-    mapping.update(
-        {
-            "â€™": "'",
-            "â€˜": "'",
-            "â€œ": '"',
-            "â€\x9d": '"',
-            "â€ť": '"',
-            "â€“": "-",
-            "â€”": "-",
-            "â€¦": "...",
-        }
-    )
-    return dict(
-        sorted(mapping.items(), key=lambda item: len(item[0]), reverse=True)
-    )
-
-
-MOJIBAKE_MAP = _build_mojibake_map()
-
-
-def _mojibake_score(value: str) -> int:
-    return sum(value.count(marker) for marker in _MOJIBAKE_MARKERS)
-
-
-def _roundtrip_utf8(value: str) -> tuple[str, str] | None:
-    original_score = _mojibake_score(value)
-    if original_score == 0:
-        return None
-    for encoding in ("latin-1", "cp1252", "cp1250"):
+    Bytes a Windows code page leaves undefined are read as the C1 control of
+    the same number, as Windows and browsers do.
+    """
+    table: dict[str, int] = {}
+    for byte in range(0x80, 0x100):
         try:
-            decoded = value.encode(encoding).decode("utf-8")
-        except (UnicodeEncodeError, UnicodeDecodeError):
+            char = bytes([byte]).decode(encoding)
+        except UnicodeDecodeError:
+            char = chr(byte)
+        table[char] = byte
+    return table
+
+
+_TABLES = {encoding: _byte_table(encoding) for encoding in _ENCODINGS}
+# The start of any broken character in any of the code pages. Most text has
+# none and needs no closer look.
+_PAIR_RE = re.compile(
+    "[{}][{}]".format(
+        *(
+            "".join(
+                re.escape(char)
+                for char in sorted(
+                    {c for table in _TABLES.values() for c in table if table[c] in span}
+                )
+            )
+            for span in (range(0xC2, 0xF5), range(0x80, 0xC0))
+        )
+    )
+)
+
+# Characters that correct text also puts right after a letter: closing quotes,
+# dashes, an ellipsis, guillemets, a no-break space, signs and exponents.
+_TYPOGRAPHIC = frozenset(
+    "\u201c\u201d\u2018\u2019\u2026\u2013\u2014\u2122\u2039\u203a"
+    "\u00ab\u00bb\u00a0\u00ae\u00a9\u00b0\u00b7\u2022\u00b9\u00b2\u00b3"
+)
+# Behind these only a lower-case letter tells a broken character from a range
+# ("A–Ö"), an apostrophe or a unit.
+_EXPONENTS = frozenset("\u00b9\u00b2\u00b3")
+_JOINERS = frozenset("\u2013\u2014\u2019\u00a0")
+_OPENERS = frozenset(
+    "\u201e\u201c\u2018\u201a\u00ab\u2039\u00a0\"'(["
+)
+_LEADS_2 = frozenset(range(0xC2, 0xC6))
+# Upper-case letters that start most broken characters.
+_BROKEN_LEADS = "\u00c3\u00c2\u00c4\u00c5\u0139\u0102"
+_CUT_OFF_RE = re.compile(
+    rf"[{_BROKEN_LEADS}]|\u00e2[\u20ac\u201e\u2020\u2021\u2026\u2013\u201d]|\u00f0\u0178|\u0111\u017a"
+)
+_C1_RE = re.compile(r"[\u0080-\u009f]")
+
+
+def _is_upper(char: str) -> bool:
+    return char != "" and char.lower() != char
+
+
+def _is_lower(char: str) -> bool:
+    return char != "" and char.lower() == char and char.upper() != char
+
+
+def _is_letter(char: str) -> bool:
+    return char != "" and (char.lower() != char or char.upper() != char)
+
+
+def _decode_at(data: list[int], index: int) -> tuple[int, int] | None:
+    """Decode one strict multi-byte UTF-8 character: (code point, length)."""
+    lead = data[index]
+    low, high = 0x80, 0xBF
+    if 0xC2 <= lead <= 0xDF:
+        size, codepoint = 2, lead & 0x1F
+    elif 0xE0 <= lead <= 0xEF:
+        size, codepoint = 3, lead & 0x0F
+        if lead == 0xE0:
+            low = 0xA0
+        elif lead == 0xED:
+            high = 0x9F
+    elif lead == 0xF0:
+        size, codepoint, low = 4, 0, 0x90
+    else:
+        return None
+    if index + size > len(data):
+        return None
+    for position in range(index + 1, index + size):
+        byte = data[position]
+        if not low <= byte <= high:
+            return None
+        low, high = 0x80, 0xBF
+        codepoint = codepoint << 6 | byte & 0x3F
+    return codepoint, size
+
+
+def _is_certain(
+    value: str, data: list[int], start: int, size: int, before: str
+) -> bool:
+    """Whether a sequence can only be broken text, not correct writing.
+
+    Correct text can hold the same characters: a quoted German letter, a
+    Swedish range from one letter to another, a Slovak word in capitals, French
+    guillemets after an accented letter. Those are never evidence. ``before``
+    is the character in front of the sequence, already repaired.
+    """
+    lead = data[start]
+    if lead in (0xE2, 0xF0):
+        return True
+    end = start + size
+    tail = value[start + 1 : end]
+    if size == 3:
+        return any(not _is_letter(char) and char not in _TYPOGRAPHIC for char in tail)
+    if _is_lower(before):
+        return True
+    first = value[start]
+    after = value[end] if end < len(value) else ""
+    following = None
+    if after and data[end] >= 0xC2 and (following := _decode_at(data, end)):
+        after = chr(following[0])
+    if _is_letter(tail):
+        if _is_lower(tail) or first not in "\u00c4\u0139":
+            # Accented capitals of other languages do precede such letters.
+            return lead in _LEADS_2
+        return _is_lower(after)
+    if tail not in _TYPOGRAPHIC or tail in _EXPONENTS and first != "\u00c5":
+        return True
+    if tail in _JOINERS and first not in "\u00c3\u0102":
+        if _is_lower(after) and not (tail == "\u2019" and after == "s"):
+            return True
+    elif _is_letter(after):
+        return True
+    if first in "\u00c3\u0102":
+        if tail == "\u2026" and following and data[end] == 0xE2:
+            # The next broken character follows at once.
+            return True
+        return not _is_upper(before) and before not in _OPENERS
+    if first == "\u00c2":
+        if before in _OPENERS:
+            return False
+        return tail in "\u00a0\u00b0" or not _is_upper(before)
+    return False
+
+
+def _decode_pass(value: str, encoding: str) -> tuple[str, int, bool] | None:
+    """Undo one wrong decoding of the broken parts of a value.
+
+    Returns the text, the number of repaired characters and whether they were
+    everything outside ASCII; ``None`` when that is not safe to say.
+    """
+    table = _TABLES[encoding]
+    data = [ord(char) if char < "\x80" else table.get(char, -1) for char in value]
+    parts: list[str] = []
+    repaired = 0
+    complete = True
+    certain = 0
+    doubtful = False
+    scripts = 0  # characters outside Latin text and symbols
+    single = 0  # those of two bytes
+    index = 0
+    while index < len(value):
+        if value[index] < "\x80":
+            parts.append(value[index])
+            index += 1
             continue
-        if decoded != value and _mojibake_score(decoded) < original_score:
-            return decoded, f"{encoding}-roundtrip"
-    return None
+        decoded = _decode_at(data, index) if data[index] >= 0xC2 else None
+        if decoded is None:
+            if value[index] in _BROKEN_LEADS:
+                # Half of a broken character, or a correct letter among broken
+                # ones: the original cannot be told exactly.
+                return None
+            parts.append(value[index])
+            complete = False
+            index += 1
+            continue
+        codepoint, size = decoded
+        lead = data[index]
+        if codepoint in (0x2028, 0x2029) or codepoint & 0xFFFE in (0xFFFC, 0xFFFE):
+            # Lost characters, and line breaks that YAML would act on.
+            return None
+        if size == 2 and lead not in _LEADS_2 and chr(codepoint) in table:
+            # Marks such as "\u02c6" and "\u02dd": text broken twice.
+            pass
+        elif size == 2 and lead not in _LEADS_2:
+            # Greek and Cyrillic; other two-byte scripts look like ordinary
+            # capitals of Central European languages.
+            if not 0x370 <= codepoint <= 0x45F:
+                return None
+            scripts += 1
+            single += 1
+        elif size == 3 and lead not in (0xE2, 0xEF):
+            scripts += 1
+        if _is_certain(value, data, index, size, parts[-1] if parts else ""):
+            certain += 1
+        elif lead in (0xC3, 0xC4, 0xC5):
+            doubtful = True
+        parts.append(chr(codepoint))
+        repaired += 1
+        index += size
+    if not certain or doubtful:
+        return None
+    if not complete and (scripts or certain < repaired):
+        return None
+    if single == scripts == 1:
+        # One Greek or Cyrillic letter is no evidence.
+        return None
+    return "".join(parts), repaired, complete
 
 
-def _replace_known_patterns(value: str) -> str:
-    fixed = value
-    for _ in range(3):
-        changed = False
-        for broken, correct in MOJIBAKE_MAP.items():
-            if broken in fixed:
-                fixed = fixed.replace(broken, correct)
-                changed = True
-        if not changed:
+def _is_leftover(value: str, *, repaired: bool = False) -> bool:
+    """Whether a value still holds broken or lost characters.
+
+    After a repair even a doubtful remainder counts: the repair would have
+    stopped halfway.
+    """
+    if _C1_RE.search(value) or "\ufffd" in value:
+        return True
+    for match in _CUT_OFF_RE.finditer(value):
+        if len(match.group()) == 2 or (
+            match.start() and _is_lower(value[match.start() - 1])
+        ):
+            return True
+    if not _PAIR_RE.search(value):
+        return False
+    for table in _TABLES.values():
+        data = [table.get(char, 0) for char in value]
+        for index, byte in enumerate(data):
+            if byte >= 0xC2 and (decoded := _decode_at(data, index)) is not None:
+                if repaired or _is_certain(
+                    value, data, index, decoded[1], value[index - 1] if index else ""
+                ):
+                    return True
+    return False
+
+
+def _repair_encoding(value: str) -> tuple[str, str] | None:
+    """Return the exact original text and the method, or ``None``.
+
+    A repair is all or nothing: when any part would stay broken, or could just
+    as well be correct text, the value is left as it is.
+    """
+    if value.isascii() or "\ufffd" in value or not _PAIR_RE.search(value):
+        return None
+    text = value
+    method = "pattern-replace"
+    for step in range(4):
+        best: tuple[str, int, bool] | None = None
+        for encoding in _ENCODINGS:
+            result = _decode_pass(text, encoding)
+            if result is not None and (best is None or result[1] > best[1]):
+                best = result
+                if step == 0:
+                    method = f"{encoding}-roundtrip" if result[2] else "pattern-replace"
+        if best is None:
             break
-    return fixed
+        text = best[0]
+    if text == value or _is_leftover(text, repaired=True):
+        return None
+    return text, method
 
 
-def _decode_python_escapes(value: str) -> str:
-    def decode_u8(match: re.Match[str]) -> str:
-        codepoint = int(match.group(1), 16)
-        if 0 <= codepoint <= 0x10FFFF:
-            return chr(codepoint)
-        return match.group(0)
+def _decode_python_escapes(value: str, *, yaml_line: bool = False) -> str:
+    """Decode literal ``\\uXXXX`` escapes, all of them or none.
 
-    def decode_u4(match: re.Match[str]) -> str:
-        codepoint = int(match.group(1), 16)
-        if 0xD800 <= codepoint <= 0xDFFF:
+    In a YAML line an escape is left alone where it is already correct (a
+    double-quoted scalar, a template) and where the character it stands for
+    could change the meaning of the line.
+    """
+    if "\\" not in value:
+        return value
+    if yaml_line and (
+        re.match(r'[^:]*:\s*"', value) or "{{" in value or "{%" in value
+    ):
+        return value
+    safe = True
+
+    def decode(match: re.Match[str]) -> str:
+        nonlocal safe
+        codepoint = int(match.group(1) or match.group(2), 16)
+        slashes = len(match.group(0)) - (9 if match.group(1) else 5)
+        if (
+            slashes != 1
+            or codepoint > 0x10FFFF
+            or codepoint < 0x20
+            or codepoint == 0x5C
+            or 0x7F <= codepoint < 0xA0
+            or 0x2028 <= codepoint <= 0x202E
+            or 0x2066 <= codepoint <= 0x2069
+            or 0xD800 <= codepoint <= 0xDFFF
+            or codepoint in (0xFEFF, 0xFFFD)
+            or codepoint & 0xFFFE == 0xFFFE
+            or yaml_line and codepoint < 0x80 and not chr(codepoint).isalnum()
+        ):
+            safe = False
             return match.group(0)
         return chr(codepoint)
 
-    return _PY_U4_RE.sub(decode_u4, _PY_U8_RE.sub(decode_u8, value))
+    fixed = _ESCAPE_RE.sub(decode, value)
+    return fixed if safe else value
 
 
-def fix_mojibake(value: str) -> str:
-    """Return a best-effort fixed string using the card's heuristics."""
+def _repair(value: str, *, yaml_line: bool = False) -> tuple[str, str]:
+    repaired = _repair_encoding(value)
+    text, method = repaired or (value, "pattern-replace")
+    if repaired is None and _is_leftover(value):
+        return value, method
+    return _decode_python_escapes(text, yaml_line=yaml_line), method
+
+
+def fix_mojibake(value: str, *, yaml_line: bool = False) -> str:
+    """Return the exact original text, or the value unchanged."""
     if not value or not isinstance(value, str):
         return value
-
-    roundtrip = _roundtrip_utf8(value)
-    fixed = roundtrip[0] if roundtrip else value
-    fixed = _replace_known_patterns(fixed)
-    fixed = _decode_python_escapes(fixed)
-    return fixed
+    return _repair(value, yaml_line=yaml_line)[0]
 
 
 def detect_mojibake(value: str) -> dict[str, Any] | None:
     """Detect mojibake and return the fixed value when confident."""
     if not value or not isinstance(value, str):
         return None
-
-    roundtrip = _roundtrip_utf8(value)
-    fixed = roundtrip[0] if roundtrip else value
-    method = roundtrip[1] if roundtrip else "pattern-replace"
-    fixed = _replace_known_patterns(fixed)
-    fixed = _decode_python_escapes(fixed)
+    fixed, method = _repair(value)
     if fixed != value:
         return {
             "original": value,
@@ -190,6 +382,15 @@ def detect_mojibake(value: str) -> dict[str, Any] | None:
     return None
 
 
+# Only these end a line. ``str.splitlines`` would also cut at U+0085, which is
+# the second half of a broken character.
+_LINE_RE = re.compile(r"[^\r\n]*(?:\r\n|\n|\r)|[^\r\n]+")
+
+
+def _split_lines(text: str) -> list[str]:
+    return _LINE_RE.findall(text)
+
+
 def _split_line_ending(line: str) -> tuple[str, str]:
     if line.endswith("\r\n"):
         return line[:-2], "\r\n"
@@ -205,7 +406,7 @@ def build_file_changes(
     fixed_lines: list[str] = []
     changes: list[dict[str, Any]] = []
 
-    lines = text.splitlines(keepends=True) or [text]
+    lines = _split_lines(text) or [text]
     for index, line in enumerate(lines, start=1):
         body, ending = _split_line_ending(line)
         fixed_body = body
@@ -215,7 +416,7 @@ def build_file_changes(
         # templates, etc.). Only explicit human-facing text fields are
         # eligible; a leading BOM is handled independently.
         if _SAFE_TEXT_KEY_RE.match(fixed_body):
-            fixed_body = fix_mojibake(fixed_body)
+            fixed_body = fix_mojibake(fixed_body, yaml_line=True)
         fixed_lines.append(fixed_body + ending)
         if fixed_body != body:
             changes.append(
@@ -253,7 +454,7 @@ def apply_selected_file_changes(
     fixed_lines: list[str] = []
     applied: list[dict[str, Any]] = []
 
-    for index, line in enumerate(text.splitlines(keepends=True), start=1):
+    for index, line in enumerate(_split_lines(text), start=1):
         body, ending = _split_line_ending(line)
         selected = selected_by_line.get(index)
         if selected and body == selected.get("before"):
@@ -290,6 +491,8 @@ def _safe_relative_path(value: str) -> str:
         raise ValueError("invalid path")
     if any(part in EXCLUDED_DIRS for part in path.parts):
         raise ValueError("excluded path")
+    # A name that is not valid UTF-8 cannot be reported or backed up.
+    value.encode("utf-8")
     if path.name.casefold() == "secrets.yaml":
         raise ValueError("excluded path")
     return path.as_posix()
@@ -384,7 +587,8 @@ def _inventory_config_files(
                 relative_path = path.relative_to(root).as_posix()
                 try:
                     _assert_regular_under_root(root, relative_path)
-                except OSError:
+                except (OSError, ValueError):
+                    # One file with an unusual name does not stop the scan.
                     skipped.add(target_id)
                     continue
                 files.append(relative_path)

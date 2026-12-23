@@ -5,10 +5,18 @@
 - The newest copy of every file is now always kept, and so is the newest copy of every repaired entity name. Until now only the 10 newest copies stayed, so the only copy of a file you rarely repair could disappear when other files were repaired often. The limit of 10 now applies to the remaining copies. The README explains how many copies can add up.
 - Copies that hold both files and entity names can now be restored from the card. Only the files come back; the card says clearly that entity names from such a copy stay as they are.
 - When you pick a copy, the card shows what restoring it would change before you confirm. If a file or the copy changes after that, nothing is written and you see a new summary.
-- A damaged or unreadable copy never causes another copy to be removed.
+- A copy that cannot be read, is empty or is not text never causes another copy to be removed.
 - When the integration is installed but not loaded, the card, the scan action and Home Assistant say so in English or Polish instead of reporting an unknown command.
 - If the integration fails to start, it cleans up what that attempt created. Your copies and existing dashboard resources stay.
 - If cleaning up after an interrupted fix cannot be verified, Settings → System → Repairs now shows it too.
+- Correct text is no longer changed by mistake. Until now names such as `DĹŽKA`, `Taste „Ä“` or `1,5 Å…`, correct `\u00e9` escapes in double quotes and text that had lost characters could be offered as "fixes", and some repairs gave back wrong characters (for example straight quotes instead of “ ”). A fix is now offered only when it gives back the complete original text; anything doubtful stays as it is.
+- Files that use `!secret`, `!include` or `!env_var` can now be repaired and restored. Before, such a file was rejected as invalid YAML. `secrets.yaml` and included files are not opened for this check.
+- A repaired or restored file keeps its owner and group, and a file set to read-only is no longer replaced; the card says why.
+- One file with an unusual name in `packages/` no longer stops the whole check.
+- Checking entity names no longer runs in Home Assistant's event loop.
+- In the card a held Enter key or a second tap runs one action only, and never presses the button that has just moved under your finger. The keyboard focus moves to the result, and the list of findings is one Tab stop with arrow keys inside. The result and **Undo** stay when Home Assistant rebuilds the card.
+- If the connection is lost during a fix, the card says that the change may have been written instead of only reporting an error.
+- Clearer Polish texts and layout fixes on narrow cards.
 - Nothing to do when you update. The update itself removes no copies.
 
 ## 6.4.1 (2026-12-20)

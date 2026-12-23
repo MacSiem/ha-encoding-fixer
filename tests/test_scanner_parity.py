@@ -1,7 +1,7 @@
 """The card's read-only check detects exactly what the integration's scanner does.
 
 `tests/fixtures/mojibake-parity.json` holds inputs with the answers of
-`scanner.detect_mojibake`, plus a digest of the replacement table. This test
+`scanner.detect_mojibake`. This test
 keeps the fixture equal to the Python scanner; `scanner-parity.test.mjs` runs
 the card's port on the same fixture. Regenerate after a scanner change with
 `python tests/test_scanner_parity.py --write`.
@@ -9,7 +9,6 @@ the card's port on the same fixture. Regenerate after a scanner change with
 
 from __future__ import annotations
 
-import hashlib
 import importlib.util
 import json
 import random
@@ -52,6 +51,22 @@ def _break(text: str, encoding: str) -> str | None:
         return None
 
 
+RANGES = ((0x00A0, 0x0180), (0x2000, 0x2070), (0x2190, 0x2200), (0x2300, 0x2400),
+          (0x2500, 0x27C0), (0xFE00, 0xFE10), (0x1F300, 0x1FB00))
+POOL = "".join(chr(cp) for start, end in RANGES for cp in range(start, end))
+
+
+def _windows(text: str, encoding: str) -> str:
+    """Decode like Windows does: undefined bytes become C1 controls."""
+    out = []
+    for byte in text.encode("utf-8"):
+        try:
+            out.append(bytes([byte]).decode(encoding))
+        except UnicodeDecodeError:
+            out.append(chr(byte))
+    return "".join(out)
+
+
 def build_cases() -> list[str]:
     cases: list[str] = ["", "plain ascii", "light.kitchen", "﻿BOM name", "AÃ B",
                         "Ã\u0080", "Ä¿ only", "Å\u0081", "Ã alone", "â€™", "â€\u009d",
@@ -70,27 +85,29 @@ def build_cases() -> list[str]:
             if twice is not None:
                 cases.append(twice)
     rng = random.Random(640)
-    pool = scanner._characters_to_map()
+    pool = POOL
     for _ in range(400):
         text = "".join(rng.choice(pool) if rng.random() < 0.6 else rng.choice("abc XYZ-_.") for _ in range(rng.randint(1, 6)))
         encoding = rng.choice(("latin-1", "cp1252", "cp1250", None))
         broken = _break(text, encoding) if encoding else text
         cases.append(broken if broken is not None else text)
-    keys = list(scanner.MOJIBAKE_MAP)
-    for _ in range(150):
-        cases.append(rng.choice(keys) + rng.choice(("", " x", "Ã", rng.choice(keys))))
+    def broken_char() -> str:
+        return _windows(rng.choice(pool), rng.choice(("latin-1", "cp1252", "cp1250")))
+
+    for _ in range(300):
+        cases.append(rng.choice(("", "a", "A", "„", " ")) + broken_char()
+                     + rng.choice(("", " x", "Ã", "a", "Ö", "s ", broken_char())))
+    corpus = json.loads((ROOT / "tests" / "fixtures" / "correct-texts.json").read_text(encoding="utf-8"))
+    for text in corpus:
+        cases.append(text)
+        for encoding in ("latin-1", "cp1252", "cp1250"):
+            once = _windows(text, encoding)
+            cases += [once, _windows(once, encoding), text[: len(text) // 2] + _windows(text[len(text) // 2 :], encoding)]
     return list(dict.fromkeys(cases))
-
-
-def map_digest() -> str:
-    joined = "".join(f"{broken}\x00{fixed}\x01" for broken, fixed in scanner.MOJIBAKE_MAP.items())
-    return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
 def build_fixture() -> dict:
     return {
-        "map_count": len(scanner.MOJIBAKE_MAP),
-        "map_sha256": map_digest(),
         "cases": [{"input": text, "expected": scanner.detect_mojibake(text)} for text in build_cases()],
     }
 

@@ -36,7 +36,11 @@ exposes a fixed logical allowlist:
 
 `secrets.yaml`, arbitrary files, encoded traversal, absolute/drive paths,
 NUL-containing paths, symlinks, non-regular files and files over 2 MB are not
-accepted. Filesystem work runs outside Home Assistant's event loop.
+accepted. `secrets.yaml` is never opened, not even to check a file that uses
+`!secret`. `.storage` is touched in one place only: when entity names are fixed,
+`core.entity_registry` is read and copied to the backup; the names themselves
+are changed through Home Assistant. Reading files and checking names runs
+outside Home Assistant's event loop.
 
 Every write follows the same contract:
 
@@ -48,9 +52,21 @@ Every write follows the same contract:
 3. Re-check the exact source hash and selected change IDs.
 4. Validate the complete proposed write set before creating file backups.
 5. Back up every target before the first mutation.
-6. Validate proposed YAML with Home Assistant's YAML parser.
+6. Check the YAML syntax of the proposed file with PyYAML, the parser Home
+   Assistant uses. Tags such as `!secret` and `!include` are accepted but not
+   followed, so another broken file does not block the repair.
 7. Atomically replace files, fsync them and verify readback.
 8. Roll back the complete changed set if any write or verification fails.
+
+A replaced file keeps its permissions, owner and group; if they cannot be kept,
+nothing is changed. A file set to read-only is not changed at all. Everything
+outside the repaired characters stays byte for byte: line ends, a missing last
+line end, comments and blank lines. If Home Assistant or the host stops in the
+middle of a write, every file is either completely old or completely new, and
+the copy made before is complete; a leftover `.encoding-fixer-….tmp` file can
+be deleted. A fix of several files that is cut off this way is not finished or
+undone by itself: create a new preview, or restore the dated copy. A hard link
+to a repaired file (for example in a snapshot folder) keeps the old content.
 
 If a mixed file/entity apply is cancelled while a filesystem write is still
 running, the integration waits for that bounded write to finish and restores
@@ -122,10 +138,20 @@ zawierają ścieżek ani treści plików i nie uruchamiają naprawy.
 
 - Common UTF-8 text decoded as Latin-1, Windows-1252 or Windows-1250.
 - A UTF-8 BOM at the beginning of an allowlisted YAML file.
-- Python-style Unicode escape literals such as `\U0001F512`.
+- Text broken this way twice, or only in part.
+- Python-style Unicode escape literals such as `\U0001F512`, except where they
+  are already correct: in double-quoted YAML text and in templates.
 
-Detection is deliberately conservative. Suspicious strings that cannot be
-repaired confidently are not offered as changes.
+Detection is deliberately conservative: a line or name is offered only when the
+result is the complete original text. It is left as it is when a character was
+lost (for example text cut off in the middle), when it could just as well be
+correct text (a single `Ä…` or `„Ä“`), and in alphabets that cannot be told apart
+reliably, such as Hebrew and Arabic. Some broken text therefore stays and has to
+be corrected by hand.
+
+**Co wykrywa:** poprawka pojawia się tylko wtedy, gdy wynik jest pełnym
+oryginalnym tekstem. Gdy znak przepadł albo tekst może być poprawny, wiersz lub
+nazwa zostaje bez zmian i trzeba je poprawić ręcznie.
 
 ## Screenshots
 
@@ -256,7 +282,7 @@ kopie zapasowe wymagają integracji, patrz
   dalej i jak dotąd dostaje aktualizacje w HACS. Od 5.0 karta wykonuje podgląd,
   naprawy i kopie zapasowe przez integrację. Bez niej (od 6.4) administrator
   może sprawdzić tylko do odczytu nazwy encji, urządzeń i obszarów, zasoby
-  dashboardów i tytuły w dashboardach zapisanych w Home Assistant i zobaczyć
+  pulpitów i tytuły w pulpitach zapisanych w Home Assistant i zobaczyć
   każdą poprawkę jako „przed → po”; karta niczego nie zmienia. Administrator
   widzi też krótką, zamykaną informację i raz na wersję minor jedno
   powiadomienie Home Assistant o [przejściu na integrację](#przejście-na-integrację).
@@ -302,7 +328,7 @@ pobierze integracji:
 4. Odśwież przeglądarkę.
 
 Nie kopiujesz plików i nie edytujesz zasobów: integracja sama dodaje kartę do
-dashboardów, a karty zachowują konfigurację. Między krokami 1 i 3 karty
+pulpitów, a karty zachowują konfigurację. Między krokami 1 i 3 karty
 pokazują błąd („Custom element doesn't exist”). Bez HACS skopiuj
 `custom_components/ha_encoding_fixer` z archiwum źródeł jak w *Installation*
 zamiast kroków 1–2; wpis Dashboard może wtedy zostać.
@@ -455,8 +481,8 @@ rules:
   copy of several files stays as long as it is the newest one of any of them.
 - Of all other copies, the 10 newest stay and older ones are removed.
 - The copies used by the operation that just finished are always kept.
-- A copy that cannot be read, is empty or is damaged does not count as a newer
-  copy of anything, so it never causes another copy to be removed. A directory
+- A copy that cannot be read, is empty or is not UTF-8 text (for the entity
+  registry: not a readable registry) does not count as a newer copy of anything, so it never causes another copy to be removed. A directory
   containing anything other than regular backup files from the allowlist (for
   example a symlink or a file you added) is never removed automatically.
 
@@ -497,7 +523,7 @@ anything is written.
 
 For 30 seconds after a fix the card shows **Undo**. One tap sends one request;
 further taps are ignored. The integration puts back exactly the previous file
-bytes (the same bytes as in the dated copy, with the same file permissions)
+bytes (the same bytes as in the dated copy, with the same permissions and owner)
 and the previous entity names, all or nothing. If a fixed file or name was
 changed in the meantime, nothing is undone and the card says so. Only the
 administrator who made the fix can undo it, and only the latest fix. A restart

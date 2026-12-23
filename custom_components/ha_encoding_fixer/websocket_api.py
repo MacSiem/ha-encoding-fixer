@@ -63,6 +63,15 @@ def _file_target_id(relative_path: str) -> str:
     return "packages" if relative_path.startswith("packages/") else Path(relative_path).stem
 
 
+def _broken_names(names: list[tuple[str, str]]) -> list[tuple[str, str, str]]:
+    """Return the names with a certain fix; runs in the executor."""
+    return [
+        (entity_id, name, detected["fixed"])
+        for entity_id, name in names
+        if (detected := scanner.detect_mojibake(name)) and not detected["uncertain"]
+    ]
+
+
 def _activation_advice(file_target_ids: list[str]) -> dict[str, Any]:
     """Recommend reload services when they cover every changed file."""
     targets = set(file_target_ids)
@@ -301,30 +310,32 @@ class EncodingFixerWorkflow:
         ]
         return {"schema_version": 1, "targets": targets}
 
-    def _mojibake_entities(self):
-        """Yield registry entries whose custom name has a certain fix."""
+    async def _async_mojibake_entities(self) -> list[tuple[str, str, str]]:
+        """Return (entity ID, name, fixed name) for names with a certain fix.
+
+        Checking thousands of names is work for the executor, not the event loop.
+        """
         registry = er.async_get(self.hass)
-        for entry in registry.entities.values():
-            if not entry.name:
-                continue
-            detected = scanner.detect_mojibake(entry.name)
-            if not detected or detected.get("uncertain") or detected["fixed"] == entry.name:
-                continue
-            yield entry, detected
+        names = [
+            (entry.entity_id, entry.name)
+            for entry in registry.entities.values()
+            if entry.name
+        ]
+        return await self.hass.async_add_executor_job(_broken_names, names)
 
     async def _async_entity_preview(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         internal: list[dict[str, Any]] = []
         public: list[dict[str, Any]] = []
-        for entry, detected in self._mojibake_entities():
+        for entity_id, name, fixed in await self._async_mojibake_entities():
             change_id = secrets.token_urlsafe(24)
             entity_ref = secrets.token_urlsafe(12)
             internal.append(
                 {
                     "change_id": change_id,
                     "entity_ref": entity_ref,
-                    "entity_id": entry.entity_id,
-                    "before": entry.name,
-                    "after": detected["fixed"],
+                    "entity_id": entity_id,
+                    "before": name,
+                    "after": fixed,
                 }
             )
             public.append(
@@ -336,8 +347,8 @@ class EncodingFixerWorkflow:
                     # Names are shown in Home Assistant to every user anyway;
                     # the confirmation uses them as "before → after" examples.
                     # File lines stay redacted (they may hold secrets).
-                    "before": entry.name,
-                    "after": detected["fixed"],
+                    "before": name,
+                    "after": fixed,
                 }
             )
         return internal, public
@@ -408,10 +419,10 @@ class EncodingFixerWorkflow:
             locations.extend(
                 {
                     "target_id": ENTITY_TARGET_ID,
-                    "entity_id": entry.entity_id,
+                    "entity_id": entity_id,
                     "kind": "mojibake",
                 }
-                for entry, _detected in self._mojibake_entities()
+                for entity_id, _name, _fixed in await self._async_mojibake_entities()
             )
         counts = {target_id: 0 for target_id in selected_targets}
         for location in locations:
@@ -884,6 +895,8 @@ class EncodingFixerWorkflow:
                 )
             except workflow.WorkflowError:
                 raise
+            except backup.ReadOnlyTarget as err:
+                raise workflow.WorkflowError("read_only_target") from err
             except Exception as err:  # noqa: BLE001 - no paths in the answer
                 raise workflow.WorkflowError("restore_preview_failed") from err
             preview_id = secrets.token_urlsafe(24)
@@ -995,6 +1008,8 @@ class EncodingFixerWorkflow:
                     _report_rollback_failed(self.hass, backup_id)
                 elif isinstance(err, backup.RestoreStale):
                     code = "stale_restore_preview"
+                elif isinstance(err, backup.ReadOnlyTarget):
+                    code = "read_only_target"
                 else:
                     code = (
                         err.code

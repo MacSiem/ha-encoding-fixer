@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
@@ -17,16 +16,6 @@ function detector() {
   const mojibake = dom.window.customElements.get('ha-encoding-fixer').mojibake;
   return { dom, mojibake };
 }
-
-test('the replacement table equals the integration scanner table, in order', () => {
-  const { dom, mojibake } = detector();
-  try {
-    const table = mojibake.table();
-    assert.equal(table.length, FIXTURE.map_count);
-    const joined = table.map(([broken, fixed]) => `${broken}\u0000${fixed}\u0001`).join('');
-    assert.equal(createHash('sha256').update(Buffer.from(joined, 'utf8')).digest('hex'), FIXTURE.map_sha256);
-  } finally { dom.window.close(); }
-});
 
 test('detection matches scanner.detect_mojibake on every shared case', () => {
   const { dom, mojibake } = detector();
@@ -45,9 +34,9 @@ test('strict UTF-8 decoding rejects what Python rejects', () => {
   const { dom, mojibake } = detector();
   try {
     for (const bytes of [[0xC0, 0x80], [0xE0, 0x80, 0x80], [0xED, 0xA0, 0x80], [0xF4, 0x90, 0x80, 0x80], [0xC3], [0x80], [0xF5, 0x80, 0x80, 0x80]]) {
-      assert.equal(mojibake.decodeUtf8(bytes), null, JSON.stringify(bytes));
+      assert.equal(mojibake.decodeAt(bytes, 0), null, JSON.stringify(bytes));
     }
-    assert.equal(mojibake.decodeUtf8([0xEF, 0xBB, 0xBF, 0x41]), '﻿A', 'a BOM is kept, as in Python');
-    assert.equal(mojibake.decodeUtf8([0xF0, 0x9F, 0x94, 0x92]), '🔒');
+    assert.deepEqual([...mojibake.decodeAt([0xEF, 0xBB, 0xBF, 0x41], 0)], [0xFEFF, 3]);
+    assert.deepEqual([...mojibake.decodeAt([0xF0, 0x9F, 0x94, 0x92], 0)], [0x1F512, 4]);
   } finally { dom.window.close(); }
 });

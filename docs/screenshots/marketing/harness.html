@@ -96,11 +96,11 @@ const findings = [
   { change_id: cid(0), target_id: 'entity_registry', entity_ref: 'kq7Rw2Lm9xTa', kind: 'mojibake', before: mj('Living Room’s Lamp'), after: 'Living Room’s Lamp' },
   { change_id: cid(1), target_id: 'entity_registry', entity_ref: 'Vb3Nc8Ze1Fq6', kind: 'mojibake', before: mj('Café Corner Spotlight'), after: 'Café Corner Spotlight' },
   { change_id: cid(2), target_id: 'entity_registry', entity_ref: 'Hj5Ty2Ws9Mx4', kind: 'mojibake', before: mj('Patio – String Lights'), after: 'Patio – String Lights' },
-  { change_id: cid(3), target_id: 'automations', file_ref: 'automations', line: 14, kind: 'mojibake' },
-  { change_id: cid(4), target_id: 'automations', file_ref: 'automations', line: 52, kind: 'mojibake' },
-  { change_id: cid(5), target_id: 'scripts', file_ref: 'scripts', line: 8, kind: 'mojibake' },
-  { change_id: cid(6), target_id: 'scenes', file_ref: 'scenes', line: 23, kind: 'mojibake' },
-  { change_id: cid(7), target_id: 'configuration', file_ref: 'configuration', line: 1, kind: 'bom' },
+  { change_id: cid(3), target_id: 'automations', file_ref: 'Wd4Jm7Xe2Pa9', line: 14, kind: 'mojibake' },
+  { change_id: cid(4), target_id: 'automations', file_ref: 'Wd4Jm7Xe2Pa9', line: 52, kind: 'mojibake' },
+  { change_id: cid(5), target_id: 'scripts', file_ref: 'Gt8Yc5Lh1Uf6', line: 8, kind: 'mojibake' },
+  { change_id: cid(6), target_id: 'scenes', file_ref: 'Zr6Vb1Qk8Ns3', line: 23, kind: 'mojibake' },
+  { change_id: cid(7), target_id: 'scenes', file_ref: 'Zr6Vb1Qk8Ns3', line: 1, kind: 'bom' },
 ];
 
 const delay = (v, ms = 120) => new Promise((r) => setTimeout(() => r(v), ms));
@@ -119,10 +119,11 @@ async function callWS(msg) {
     case 'ha_encoding_fixer/preview': return delay({ preview_id: 'pv-' + stamp(now), findings, total_findings: findings.length, truncated: false, completeness: 'complete' }, 400);
     case 'ha_encoding_fixer/apply': {
       const id = stamp(Date.now());
-      backups = [{ backup_id: id, file_count: 4, restorable: true }, ...backups];
+      backups = [{ backup_id: id, file_count: 4, restorable: false, files_only: true, restorable_files: 3 }, ...backups];
       return delay({ status: 'success', changed: msg.change_ids.length, backup_id: id, restart_recommended: false, reload_domains: ['automation', 'scene', 'script'], undo_seconds: 30 }, 500);
     }
     case 'ha_encoding_fixer/undo': return delay({ status: 'success', undone: 8, restart_recommended: false, reload_domains: ['automation', 'scene', 'script'] });
+    case 'ha_encoding_fixer/restore_preview': return delay({ schema_version: 1, preview_id: 'rp-' + msg.backup_id, backup_id: msg.backup_id, files: 2, counts: { automations: 1, scripts: 1 }, different: 1, missing: 0, entity_names: false });
     case 'ha_encoding_fixer/restore': return delay({ status: 'success', restored: 2, restart_recommended: false, reload_domains: ['automation'] });
   }
   console.error('unmocked callWS', type);
@@ -165,7 +166,7 @@ async function runFlow() {
       await wait(200);
       const select = q('[data-backup-select]');
       if (select && select.options[2]) { select.value = select.options[2].value; select.dispatchEvent(new Event('change', { bubbles: true })); }
-      await wait(200);
+      await wait(400);
       const rc = q('input[data-restore-confirm]');
       if (rc) { rc.checked = true; rc.dispatchEvent(new Event('change', { bubbles: true })); }
     }

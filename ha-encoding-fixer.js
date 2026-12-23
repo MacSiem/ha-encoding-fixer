@@ -51,6 +51,15 @@
     entities: 'entity names', devices: 'device names', areas: 'area names',
     resources: 'dashboard resources', dashboards: 'dashboards',
   });
+  // What a finding is, in words.
+  const KINDS = Object.freeze({ mojibake: 'broken characters', bom: 'invisible mark at the start of the file' });
+  // A second tap this soon after a button is part of the same gesture: by then
+  // the page may have moved and another control may be under the finger.
+  const SECOND_TAP_MS = 700;
+  const QUICK_ACTIONS = new Set(['section', 'select-all', 'toggle-menu']);
+  // The last result and Undo survive when Home Assistant rebuilds the card.
+  const RESULT_KEPT_MS = 300000;
+  const keptResults = new WeakMap();
   const _clock = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0);
   const supportDismissed = () => {
     try { return window.localStorage.getItem(SUPPORT_KEY) === '1'; } catch { return false; }
@@ -89,6 +98,9 @@
     restore_preview_unavailable: 'The summary of this copy expired or was already used. Nothing was restored; check the new summary and confirm again.',
     stale_restore_preview: 'A file or the copy changed after the summary was made. Nothing was restored; check the new summary and confirm again.',
     request_failed: 'The request could not be completed safely.',
+    read_only_target: 'A file is set to read-only on the Home Assistant host. Nothing was changed; allow writing to this file, then try again.',
+    connection_lost: 'The connection to Home Assistant was lost. Try again when it is back.',
+    result_unknown: 'The connection to Home Assistant was lost before the answer, so the change may have been written. Create a new preview to see the current state; the dated copy is under Recovery.',
     write_failed: 'A file could not be written, so everything was put back as it was. Check free disk space and file permissions, then create a new preview.',
     undo_unavailable: 'Undo is no longer available: 30 seconds passed, it was already used, or Home Assistant restarted. The dated copy is under Recovery, where you can restore the files.',
     undo_conflict: 'Nothing was undone: a fixed file or name was changed after the fix. Check it, then restore the dated copy under Recovery if you still want the previous files.',
@@ -104,134 +116,167 @@
   const CP1252_HIGH = [0x20AC,0,0x201A,0x0192,0x201E,0x2026,0x2020,0x2021,0x02C6,0x2030,0x0160,0x2039,0x0152,0,0x017D,0,0,0x2018,0x2019,0x201C,0x201D,0x2022,0x2013,0x2014,0x02DC,0x2122,0x0161,0x203A,0x0153,0,0x017E,0x0178,0x00A0,0x00A1,0x00A2,0x00A3,0x00A4,0x00A5,0x00A6,0x00A7,0x00A8,0x00A9,0x00AA,0x00AB,0x00AC,0x00AD,0x00AE,0x00AF,0x00B0,0x00B1,0x00B2,0x00B3,0x00B4,0x00B5,0x00B6,0x00B7,0x00B8,0x00B9,0x00BA,0x00BB,0x00BC,0x00BD,0x00BE,0x00BF,0x00C0,0x00C1,0x00C2,0x00C3,0x00C4,0x00C5,0x00C6,0x00C7,0x00C8,0x00C9,0x00CA,0x00CB,0x00CC,0x00CD,0x00CE,0x00CF,0x00D0,0x00D1,0x00D2,0x00D3,0x00D4,0x00D5,0x00D6,0x00D7,0x00D8,0x00D9,0x00DA,0x00DB,0x00DC,0x00DD,0x00DE,0x00DF,0x00E0,0x00E1,0x00E2,0x00E3,0x00E4,0x00E5,0x00E6,0x00E7,0x00E8,0x00E9,0x00EA,0x00EB,0x00EC,0x00ED,0x00EE,0x00EF,0x00F0,0x00F1,0x00F2,0x00F3,0x00F4,0x00F5,0x00F6,0x00F7,0x00F8,0x00F9,0x00FA,0x00FB,0x00FC,0x00FD,0x00FE,0x00FF];
   const CP1250_HIGH = [0x20AC,0,0x201A,0,0x201E,0x2026,0x2020,0x2021,0,0x2030,0x0160,0x2039,0x015A,0x0164,0x017D,0x0179,0,0x2018,0x2019,0x201C,0x201D,0x2022,0x2013,0x2014,0,0x2122,0x0161,0x203A,0x015B,0x0165,0x017E,0x017A,0x00A0,0x02C7,0x02D8,0x0141,0x00A4,0x0104,0x00A6,0x00A7,0x00A8,0x00A9,0x015E,0x00AB,0x00AC,0x00AD,0x00AE,0x017B,0x00B0,0x00B1,0x02DB,0x0142,0x00B4,0x00B5,0x00B6,0x00B7,0x00B8,0x0105,0x015F,0x00BB,0x013D,0x02DD,0x013E,0x017C,0x0154,0x00C1,0x00C2,0x0102,0x00C4,0x0139,0x0106,0x00C7,0x010C,0x00C9,0x0118,0x00CB,0x011A,0x00CD,0x00CE,0x010E,0x0110,0x0143,0x0147,0x00D3,0x00D4,0x0150,0x00D6,0x00D7,0x0158,0x016E,0x00DA,0x0170,0x00DC,0x00DD,0x0162,0x00DF,0x0155,0x00E1,0x00E2,0x0103,0x00E4,0x013A,0x0107,0x00E7,0x010D,0x00E9,0x0119,0x00EB,0x011B,0x00ED,0x00EE,0x010F,0x0111,0x0144,0x0148,0x00F3,0x00F4,0x0151,0x00F6,0x00F7,0x0159,0x016F,0x00FA,0x0171,0x00FC,0x00FD,0x0163,0x02D9];
   const Mojibake = (() => {
-    const codec = (high) => {
-      const decode = new Array(256);
-      const encode = new Map();
-      for (let byte = 0; byte < 256; byte += 1) {
-        const cp = byte < 0x80 ? byte : (high ? high[byte - 0x80] : byte);
-        decode[byte] = cp || (byte === 0 ? 0 : -1);
-        if (decode[byte] >= 0) encode.set(decode[byte], byte);
+    // One table per wrong decoding: character → byte 0x80–0xFF. A byte the code
+    // page leaves undefined stands for the C1 control of the same number.
+    const byteTable = (high) => {
+      const table = new Map();
+      for (let byte = 0x80; byte < 0x100; byte += 1) table.set(String.fromCharCode((high && high[byte - 0x80]) || byte), byte);
+      return table;
+    };
+    const ENCODINGS = [['latin-1', byteTable(null)], ['cp1252', byteTable(CP1252_HIGH)], ['cp1250', byteTable(CP1250_HIGH)]];
+    const TYPOGRAPHIC = new Set('\u201c\u201d\u2018\u2019\u2026\u2013\u2014\u2122\u2039\u203a\u00ab\u00bb\u00a0\u00ae\u00a9\u00b0\u00b7\u2022\u00b9\u00b2\u00b3');
+    const EXPONENTS = new Set('\u00b9\u00b2\u00b3');
+    const JOINERS = new Set('\u2013\u2014\u2019\u00a0');
+    const OPENERS = new Set('\u201e\u201c\u2018\u201a\u00ab\u2039\u00a0"\'([');
+    const BROKEN_LEADS = '\u00c3\u00c2\u00c4\u00c5\u0139\u0102';
+    const CUT_OFF = new RegExp(`[${BROKEN_LEADS}]|\u00e2[\u20ac\u201e\u2020\u2021\u2026\u2013\u201d]|\u00f0\u0178|\u0111\u017a`, 'g');
+    const C1 = /[\u0080-\u009f]/;
+    const SUSPICIOUS = /[\u00c3\u00c4\u00c5][\u0080-\u00bf]/;
+    const between = (low, high) => [...new Set(ENCODINGS.flatMap(([, table]) => [...table].filter(([, byte]) => byte >= low && byte <= high).map(([char]) => char)))]
+      .map((char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`).join('');
+    const PAIR = new RegExp(`[${between(0xC2, 0xF4)}][${between(0x80, 0xBF)}]`);
+    const isUpper = (char) => char !== '' && char.toLowerCase() !== char;
+    const isLower = (char) => char !== '' && char.toLowerCase() === char && char.toUpperCase() !== char;
+    const isLetter = (char) => char !== '' && (char.toLowerCase() !== char || char.toUpperCase() !== char);
+
+    // One strict multi-byte UTF-8 character: [code point, length] or null.
+    const decodeAt = (data, index) => {
+      const lead = data[index];
+      let low = 0x80; let high = 0xBF; let size; let codepoint;
+      if (lead >= 0xC2 && lead <= 0xDF) { size = 2; codepoint = lead & 0x1F; }
+      else if (lead >= 0xE0 && lead <= 0xEF) { size = 3; codepoint = lead & 0x0F; if (lead === 0xE0) low = 0xA0; else if (lead === 0xED) high = 0x9F; }
+      else if (lead === 0xF0) { size = 4; codepoint = 0; low = 0x90; }
+      else return null;
+      if (index + size > data.length) return null;
+      for (let position = index + 1; position < index + size; position += 1) {
+        const byte = data[position];
+        if (!(byte >= low && byte <= high)) return null;
+        low = 0x80; high = 0xBF;
+        codepoint = (codepoint << 6) | (byte & 0x3F);
       }
-      return { decode, encode };
+      return [codepoint, size];
     };
-    const ENCODINGS = [['latin-1', codec(null)], ['cp1252', codec(CP1252_HIGH)], ['cp1250', codec(CP1250_HIGH)]];
-    const encodeSingle = (value, table) => {
-      const bytes = [];
-      for (const char of value) {
-        const byte = table.encode.get(char.codePointAt(0));
-        if (byte === undefined) return null;
-        bytes.push(byte);
-      }
-      return bytes;
+
+    // Whether a sequence can only be broken text, not correct writing
+    // (scanner._is_certain).
+    const isCertain = (chars, data, start, size, before) => {
+      const lead = data[start];
+      if (lead === 0xE2 || lead === 0xF0) return true;
+      const end = start + size;
+      if (size === 3) return chars.slice(start + 1, end).some((char) => !isLetter(char) && !TYPOGRAPHIC.has(char));
+      if (isLower(before)) return true;
+      const tail = chars[start + 1];
+      const first = chars[start];
+      let after = end < chars.length ? chars[end] : '';
+      const following = after && data[end] >= 0xC2 ? decodeAt(data, end) : null;
+      if (following) after = String.fromCodePoint(following[0]);
+      if (isLetter(tail)) return isLower(tail) || !'\u00c4\u0139'.includes(first) ? lead >= 0xC2 && lead <= 0xC5 : isLower(after);
+      if (!TYPOGRAPHIC.has(tail) || (EXPONENTS.has(tail) && first !== '\u00c5')) return true;
+      if (JOINERS.has(tail) && !'\u00c3\u0102'.includes(first)) {
+        if (isLower(after) && !(tail === '\u2019' && after === 's')) return true;
+      } else if (isLetter(after)) return true;
+      if ('\u00c3\u0102'.includes(first)) return (tail === '\u2026' && following !== null && data[end] === 0xE2) || !isUpper(before) && !OPENERS.has(before);
+      if (first === '\u00c2') return !OPENERS.has(before) && (tail === '\u00a0' || tail === '\u00b0' || !isUpper(before));
+      return false;
     };
-    const decodeSingle = (bytes, table) => {
-      let out = '';
-      for (const byte of bytes) {
-        const cp = table.decode[byte];
-        if (cp < 0) return null;
-        out += String.fromCodePoint(cp);
-      }
-      return out;
-    };
-    const encodeUtf8 = (char) => {
-      const cp = char.codePointAt(0);
-      if (cp < 0x80) return [cp];
-      if (cp < 0x800) return [0xC0 | (cp >> 6), 0x80 | (cp & 63)];
-      if (cp < 0x10000) return [0xE0 | (cp >> 12), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63)];
-      return [0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63)];
-    };
-    // Strict UTF-8 as Python decodes it: no overlongs, surrogates or > U+10FFFF.
-    const decodeUtf8 = (bytes) => {
-      let out = '';
-      for (let i = 0; i < bytes.length;) {
-        const b0 = bytes[i];
-        let need = 0; let lo = 0x80; let hi = 0xBF; let cp;
-        if (b0 < 0x80) { out += String.fromCharCode(b0); i += 1; continue; }
-        if (b0 >= 0xC2 && b0 <= 0xDF) { need = 1; cp = b0 & 0x1F; }
-        else if (b0 >= 0xE0 && b0 <= 0xEF) { need = 2; cp = b0 & 0x0F; if (b0 === 0xE0) lo = 0xA0; if (b0 === 0xED) hi = 0x9F; }
-        else if (b0 >= 0xF0 && b0 <= 0xF4) { need = 3; cp = b0 & 0x07; if (b0 === 0xF0) lo = 0x90; if (b0 === 0xF4) hi = 0x8F; }
-        else return null;
-        for (let k = 1; k <= need; k += 1) {
-          const b = bytes[i + k];
-          const min = k === 1 ? lo : 0x80; const max = k === 1 ? hi : 0xBF;
-          if (b === undefined || b < min || b > max) return null;
-          cp = (cp << 6) | (b & 0x3F);
+
+    // Undo one wrong decoding: [text, repaired characters, everything outside ASCII].
+    const decodePass = (value, table) => {
+      const chars = [...value];
+      const data = chars.map((char) => char < '\x80' ? char.charCodeAt(0) : table.get(char) ?? -1);
+      const parts = [];
+      let repaired = 0; let complete = true; let certain = 0; let doubtful = false; let scripts = 0; let single = 0;
+      for (let index = 0; index < chars.length;) {
+        const char = chars[index];
+        if (char < '\x80') { parts.push(char); index += 1; continue; }
+        const lead = data[index];
+        const decoded = lead >= 0xC2 ? decodeAt(data, index) : null;
+        if (!decoded) {
+          if (BROKEN_LEADS.includes(char)) return null;
+          parts.push(char); complete = false; index += 1; continue;
         }
-        out += String.fromCodePoint(cp);
-        i += need + 1;
+        const [codepoint, size] = decoded;
+        if (codepoint === 0x2028 || codepoint === 0x2029 || (codepoint & 0xFFFE) === 0xFFFC || (codepoint & 0xFFFE) === 0xFFFE) return null;
+        if (size === 2 && lead > 0xC5 && !table.has(String.fromCharCode(codepoint))) {
+          if (codepoint < 0x370 || codepoint > 0x45F) return null;
+          scripts += 1; single += 1;
+        } else if (size === 3 && lead !== 0xE2 && lead !== 0xEF) scripts += 1;
+        if (isCertain(chars, data, index, size, parts.length ? parts[parts.length - 1] : '')) certain += 1;
+        else if (lead >= 0xC3 && lead <= 0xC5) doubtful = true;
+        parts.push(String.fromCodePoint(codepoint));
+        repaired += 1; index += size;
       }
-      return out;
+      if (!certain || doubtful) return null;
+      if (!complete && (scripts || certain < repaired)) return null;
+      if (single === 1 && scripts === 1) return null;
+      return [parts.join(''), repaired, complete];
     };
-    const MARKERS = ['Ã', 'Â', 'Ä', 'Å', 'Ð', 'Ñ', 'â', 'ð', 'Ÿ', 'Ĺ', 'đź', '�'];
-    const SUSPICIOUS = /[ÃÄÅ][\u0080-¿]/;
-    const RANGES = [[0x00A0, 0x0180], [0x2000, 0x2070], [0x2190, 0x2200], [0x2300, 0x2400], [0x2500, 0x27C0], [0xFE00, 0xFE10], [0x1F300, 0x1FB00]];
-    let map = null;
-    const buildMap = () => {
-      const mapping = new Map();
-      for (const [start, end] of RANGES) {
-        for (let cp = start; cp < end; cp += 1) {
-          const char = String.fromCodePoint(cp);
-          const raw = encodeUtf8(char);
-          for (const [, table] of ENCODINGS) {
-            const broken = decodeSingle(raw, table);
-            if (broken === null) continue;
-            if (broken !== char && !mapping.has(broken)) mapping.set(broken, char);
+
+    // Whether a value still holds broken or lost characters.
+    const isLeftover = (value, repaired = false) => {
+      if (C1.test(value) || value.includes('\ufffd')) return true;
+      for (const match of value.matchAll(CUT_OFF)) {
+        if (match[0].length === 2 || (match.index && isLower(value[match.index - 1]))) return true;
+      }
+      if (!PAIR.test(value)) return false;
+      const chars = [...value];
+      return ENCODINGS.some(([, table]) => {
+        const data = chars.map((char) => table.get(char) ?? 0);
+        return data.some((byte, index) => {
+          const decoded = byte >= 0xC2 ? decodeAt(data, index) : null;
+          return decoded !== null && (repaired
+            || isCertain(chars, data, index, decoded[1], index ? chars[index - 1] : ''));
+        });
+      });
+    };
+
+    // The exact original text and the method, or null: all or nothing.
+    const repairEncoding = (value) => {
+      if (value.includes('\ufffd') || !PAIR.test(value)) return null;
+      let text = value;
+      let method = 'pattern-replace';
+      for (let step = 0; step < 4; step += 1) {
+        let best = null;
+        for (const [name, table] of ENCODINGS) {
+          const result = decodePass(text, table);
+          if (result && (!best || result[1] > best[1])) {
+            best = result;
+            if (step === 0) method = result[2] ? `${name}-roundtrip` : 'pattern-replace';
           }
         }
+        if (!best) break;
+        [text] = best;
       }
-      // A few common two-pass artifacts are easier to keep explicit.
-      for (const [broken, fixed] of [['â€™', "'"], ['â€˜', "'"], ['â€œ', '"'], ['â€\u009d', '"'], ['â€ť', '"'], ['â€“', '-'], ['â€”', '-'], ['â€¦', '...']]) mapping.set(broken, fixed);
-      const length = (text) => [...text].length;
-      return [...mapping.entries()].sort((a, b) => length(b[0]) - length(a[0]));
+      return text === value || isLeftover(text, true) ? null : [text, method];
     };
-    const table = () => { if (!map) map = buildMap(); return map; };
-    const count = (value, marker) => value.split(marker).length - 1;
-    const score = (value) => MARKERS.reduce((sum, marker) => sum + count(value, marker), 0);
-    const roundtrip = (value) => {
-      const original = score(value);
-      if (original === 0) return null;
-      for (const [name, codecTable] of ENCODINGS) {
-        const bytes = encodeSingle(value, codecTable);
-        if (!bytes) continue;
-        const decoded = decodeUtf8(bytes);
-        if (decoded === null) continue;
-        if (decoded !== value && score(decoded) < original) return [decoded, `${name}-roundtrip`];
-      }
-      return null;
+
+    // Literal \uXXXX escapes: all of them or none.
+    const decodeEscapes = (value) => {
+      let safe = true;
+      const fixed = value.replace(/\\+(?:U([0-9A-Fa-f]{8})|u([0-9A-Fa-f]{4}))/g, (match, long, short) => {
+        const cp = parseInt(long || short, 16);
+        if (match.length !== (long ? 10 : 6) || cp > 0x10FFFF || cp < 0x20 || cp === 0x5C || (cp >= 0x7F && cp < 0xA0)
+          || (cp >= 0x2028 && cp <= 0x202E) || (cp >= 0x2066 && cp <= 0x2069) || (cp >= 0xD800 && cp <= 0xDFFF)
+          || cp === 0xFEFF || cp === 0xFFFD || (cp & 0xFFFE) === 0xFFFE) { safe = false; return match; }
+        return String.fromCodePoint(cp);
+      });
+      return safe ? fixed : value;
     };
-    // Every pattern holds a non-ASCII character, so ASCII text cannot match.
-    const ascii = (value) => !/[^\x00-\x7F]/.test(value);
-    const replaceKnown = (value) => {
-      if (ascii(value)) return value;
-      let fixed = value;
-      for (let pass = 0; pass < 3; pass += 1) {
-        let changed = false;
-        for (const [broken, correct] of table()) {
-          if (fixed.includes(broken)) { fixed = fixed.split(broken).join(correct); changed = true; }
-        }
-        if (!changed) break;
-      }
-      return fixed;
+    const repair = (value) => {
+      const repaired = repairEncoding(value);
+      if (!repaired && isLeftover(value)) return [value, 'pattern-replace'];
+      const [text, method] = repaired || [value, 'pattern-replace'];
+      return [decodeEscapes(text), method];
     };
-    const decodeEscapes = (value) => value
-      .replace(/\\U([0-9A-Fa-f]{8})/g, (match, hex) => { const cp = parseInt(hex, 16); return cp <= 0x10FFFF ? String.fromCodePoint(cp) : match; })
-      .replace(/\\u([0-9A-Fa-f]{4})/g, (match, hex) => { const cp = parseInt(hex, 16); return cp >= 0xD800 && cp <= 0xDFFF ? match : String.fromCharCode(cp); });
     const detect = (value) => {
       if (!value || typeof value !== 'string') return null;
-      const round = roundtrip(value);
-      let fixed = round ? round[0] : value;
-      const method = round ? round[1] : 'pattern-replace';
-      fixed = decodeEscapes(replaceKnown(fixed));
+      const [fixed, method] = repair(value);
       if (fixed !== value) return { original: value, fixed, method, uncertain: false };
       if (SUSPICIOUS.test(value)) return { original: value, fixed: value, method: 'suspicious', uncertain: true };
       return null;
     };
-    const fix = (value) => {
-      if (!value || typeof value !== 'string') return value;
-      const round = roundtrip(value);
-      return decodeEscapes(replaceKnown(round ? round[0] : value));
-    };
-    return Object.freeze({ detect, fix, table, decodeUtf8 });
+    const fix = (value) => (value && typeof value === 'string' ? repair(value)[0] : value);
+    return Object.freeze({ detect, fix, decodeAt });
   })();
 
   const PL = Object.freeze({
@@ -287,7 +332,7 @@
   "Recovery": "Odzyskiwanie",
   "Verified server backups": "Zweryfikowane kopie zapasowe",
   "Refresh": "Odśwież",
-  "Only timestamp IDs and file counts are shown. Paths and file contents stay on the Home Assistant host.": "Widoczne są tylko identyfikatory czasowe i liczby plików. Ścieżki i treść plików pozostają na hoście Home Assistant.",
+  "Only timestamp IDs and file counts are shown. Paths and file contents stay on the Home Assistant host.": "Widoczne są tylko identyfikatory czasowe i liczby plików. Ścieżki i treść plików pozostają na serwerze Home Assistant.",
   "From a copy that also holds entity names only the files are restored. A copy of entity names alone is for offline recovery, with Home Assistant stopped.": "Z kopii, która obejmuje także nazwy encji, przywracane są tylko pliki. Kopia samych nazw encji służy do odzyskiwania offline, przy zatrzymanym Home Assistant.",
   " · files only, without entity names": " · tylko pliki, bez nazw encji",
   "Reading the copy…": "Odczytywanie kopii…",
@@ -300,7 +345,7 @@
   "This copy cannot be restored safely: something in it or in its target folder is missing, linked or not allowed. Nothing was changed.": "Tej kopii nie można bezpiecznie przywrócić: czegoś w niej lub w katalogu docelowym brakuje, jest dowiązaniem albo nie jest dozwolone. Niczego nie zmieniono.",
   "The summary of this copy expired or was already used. Nothing was restored; check the new summary and confirm again.": "Podsumowanie tej kopii wygasło lub zostało już użyte. Niczego nie przywrócono; sprawdź nowe podsumowanie i potwierdź ponownie.",
   "A file or the copy changed after the summary was made. Nothing was restored; check the new summary and confirm again.": "Plik lub kopia zmieniły się po utworzeniu podsumowania. Niczego nie przywrócono; sprawdź nowe podsumowanie i potwierdź ponownie.",
-  "The Encoding Fixer integration is not loaded. Add or reload it in Settings → Devices & services, then try again.": "Integracja Encoding Fixer nie jest załadowana. Dodaj ją lub załaduj ponownie w Ustawienia → Urządzenia oraz usługi, a potem spróbuj ponownie.",
+  "The Encoding Fixer integration is not loaded. Add or reload it in Settings → Devices & services, then try again.": "Integracja Encoding Fixer nie jest załadowana. Dodaj ją lub załaduj ponownie w menu Ustawienia → Urządzenia oraz usługi, a potem spróbuj ponownie.",
   "Backup": "Kopia zapasowa",
   "Choose a backup…": "Wybierz kopię zapasową…",
   "I understand that restore writes allowlisted files, verifies them, and creates a rollback backup first.": "Rozumiem, że przywrócenie zapisuje dozwolone pliki i weryfikuje je, a wcześniej tworzy kopię umożliwiającą wycofanie zmian.",
@@ -331,12 +376,12 @@
   "Open sidebar": "Otwórz pasek boczny",
   "Showing the first {count} of {total} findings. Apply them, then create a new preview for the rest.": "Widoczne są pierwsze wyniki: {count} z {total}. Zastosuj je, a następnie utwórz nowy podgląd dla pozostałych.",
   "Reloaded: {targets}.": "Przeładowano: {targets}.",
-  "Previews, repairs and backups run in the Encoding Fixer integration. Add it in Settings → Devices & services to use this card.": "Podgląd, naprawy i kopie zapasowe działają w integracji Encoding Fixer. Dodaj ją w Ustawienia → Urządzenia oraz usługi, aby korzystać z tej karty.",
+  "Previews, repairs and backups run in the Encoding Fixer integration. Add it in Settings → Devices & services to use this card.": "Podgląd, naprawy i kopie zapasowe działają w integracji Encoding Fixer. Dodaj ją w menu Ustawienia → Urządzenia oraz usługi, aby korzystać z tej karty.",
   "The reload could not be completed. Retry, or restart Home Assistant after reviewing the result.": "Nie udało się przeładować. Spróbuj ponownie albo uruchom ponownie Home Assistant po sprawdzeniu wyniku.",
   "On its own this card checks names read-only and shows what would change. Repairs with a backup and rollback run in the Encoding Fixer integration.": "Bez integracji karta sprawdza nazwy tylko do odczytu i pokazuje, co by się zmieniło. Naprawy z kopią zapasową i cofnięciem działają w integracji Encoding Fixer.",
   "Read-only check": "Sprawdzenie bez zapisu",
   "Check names for broken characters": "Sprawdź nazwy pod kątem błędnych znaków",
-  "Reads entity, device and area names, dashboard resources and the titles in storage dashboards. Nothing is changed.": "Odczytuje nazwy encji, urządzeń i obszarów, zasoby dashboardów oraz tytuły w dashboardach zapisanych w Home Assistant. Niczego nie zmienia.",
+  "Reads entity, device and area names, dashboard resources and the titles in storage dashboards. Nothing is changed.": "Odczytuje nazwy encji, urządzeń i obszarów, zasoby pulpitów oraz tytuły w pulpitach zapisanych w Home Assistant. Niczego nie zmienia.",
   "Check names": "Sprawdź nazwy",
   "Check again": "Sprawdź ponownie",
   "Checking…": "Sprawdzanie…",
@@ -354,13 +399,13 @@
   "Device name": "Nazwa urządzenia",
   "Device name from its integration": "Nazwa urządzenia nadana przez jej integrację",
   "Area name": "Nazwa obszaru",
-  "Dashboard resource": "Zasób dashboardu",
-  "Dashboard text": "Tekst dashboardu",
+  "Dashboard resource": "Zasób pulpitu",
+  "Dashboard text": "Tekst na pulpicie",
   "entity names": "nazwy encji",
   "device names": "nazwy urządzeń",
   "area names": "nazwy obszarów",
-  "dashboard resources": "zasoby dashboardów",
-  "dashboards": "dashboardy",
+  "dashboard resources": "zasoby pulpitów",
+  "dashboards": "pulpity",
   "Encoding Fixer works best with its integration": "Encoding Fixer działa najlepiej z integracją",
   "Only the integration provides:": "Tylko integracja daje:",
   "repairs with a dated backup, verification and automatic rollback": "naprawę z kopią zapasową z datą, weryfikacją i automatycznym cofnięciem",
@@ -374,7 +419,7 @@
   "Undo is no longer available: 30 seconds passed, it was already used, or Home Assistant restarted. The dated copy is under Recovery, where you can restore the files.": "Cofnięcie nie jest już dostępne: minęło 30 sekund, zostało już użyte albo Home Assistant uruchomił się ponownie. Kopia z datą jest w sekcji Odzyskiwanie, gdzie możesz przywrócić pliki.",
   "Nothing was undone: a fixed file or name was changed after the fix. Check it, then restore the dated copy under Recovery if you still want the previous files.": "Niczego nie cofnięto: poprawiony plik lub nazwa zmieniły się po naprawie. Sprawdź je, a jeśli nadal chcesz poprzednie pliki, przywróć kopię z datą w sekcji Odzyskiwanie.",
   "Undo failed and nothing was changed. Restore the dated copy under Recovery instead.": "Cofnięcie nie powiodło się i niczego nie zmieniono. Zamiast tego przywróć kopię z datą w sekcji Odzyskiwanie.",
-  "I reviewed {count} selected findings and want to fix them.": "Sprawdziłem wybrane wyniki ({count}) i chcę je naprawić.",
+  "I reviewed {count} selected findings and want to fix them.": "Wybrane wyniki ({count}) są sprawdzone i chcę je naprawić.",
   "This fix changes {count} items: {parts}.": "Ta naprawa zmieni elementy: {count} ({parts}).",
   "{target}: {count} lines": "{target}: wiersze {count}",
   "{target}: {count} names": "{target}: nazwy {count}",
@@ -384,6 +429,11 @@
   "Entity names can be undone only within those 30 seconds; after that, rename them by hand.": "Nazwy encji można cofnąć tylko w ciągu tych 30 sekund; później zmień je ręcznie.",
   "Undo ({seconds} s)": "Cofnij ({seconds} s)",
   "Undoing…": "Cofanie…",
+  "broken characters": "błędne znaki",
+  "invisible mark at the start of the file": "niewidoczny znacznik na początku pliku",
+  "A file is set to read-only on the Home Assistant host. Nothing was changed; allow writing to this file, then try again.": "Plik na serwerze Home Assistant jest tylko do odczytu. Niczego nie zmieniono; zezwól na zapis tego pliku i spróbuj ponownie.",
+  "The connection to Home Assistant was lost. Try again when it is back.": "Utracono połączenie z Home Assistant. Spróbuj ponownie, gdy wróci.",
+  "The connection to Home Assistant was lost before the answer, so the change may have been written. Create a new preview to see the current state; the dated copy is under Recovery.": "Utracono połączenie z Home Assistant przed otrzymaniem odpowiedzi, więc zmiana mogła zostać zapisana. Utwórz nowy podgląd, aby zobaczyć obecny stan; kopia z datą jest w sekcji Odzyskiwanie.",
   "Undone: {count} items are back exactly as before the fix.": "Cofnięto: elementy ({count}) są dokładnie takie jak przed naprawą.",
   "Undone: {count} items are back exactly as before the fix. Reload {targets} to use the result.": "Cofnięto: elementy ({count}) są dokładnie takie jak przed naprawą. Przeładuj: {targets}, aby użyć wyniku.",
   "Undone: {count} items are back exactly as before the fix. Restart Home Assistant to use the result.": "Cofnięto: elementy ({count}) są dokładnie takie jak przed naprawą. Uruchom ponownie Home Assistant, aby użyć wyniku.",
@@ -426,8 +476,20 @@
       this._local = null;
       this._infoClosed = null;
       this._noticeChecked = null;
+      this._lastTap = null;
+      this._focusWanted = null;
+      this._currentChange = null;
       this._bindEvents();
       this._render();
+    }
+
+    connectedCallback() {
+      if (this._undo && !this._undoTimer) this._undoTimer = setInterval(() => this._tickUndo(), 1000);
+    }
+
+    disconnectedCallback() {
+      if (this._undoTimer) clearInterval(this._undoTimer);
+      this._undoTimer = null;
     }
 
     setConfig(config) {
@@ -485,9 +547,10 @@
       }
       this._connection = nextConnection;
       this._userId = nextUserId;
+      const adopted = this._adoptResult();
       const integrationChanged = this._integration !== this._hasIntegration();
       this._integration = this._hasIntegration();
-      if (!hadHass || !value || identityChanged || languageChanged || integrationChanged || wasAdmin !== this._isAdmin()) this._render();
+      if (!hadHass || !value || identityChanged || languageChanged || integrationChanged || adopted || wasAdmin !== this._isAdmin()) this._render();
       if (!this._integration && this._isAdmin()) this._notifyIntegrationAvailable();
       if (this._isAdmin() && this._integration && !this._initialized) {
         this._initialized = true;
@@ -501,6 +564,30 @@
       }
     }
     get hass() { return this._hass; }
+
+    // Remember the result shown now, for the card that replaces this one.
+    _keepResult() {
+      if (!this._connection) return;
+      keptResults.set(this._connection, {
+        owner: this, userId: this._userId, until: _clock() + RESULT_KEPT_MS,
+        notice: this._notice, reloadDomains: this._reloadDomains, undo: this._undo,
+      });
+    }
+
+    _adoptResult() {
+      const kept = this._connection ? keptResults.get(this._connection) : null;
+      if (!kept || kept.owner === this || kept.owner.isConnected || kept.userId !== this._userId
+        || !this._admin || this._busy || _clock() > kept.until) return false;
+      this._notice = kept.notice;
+      this._reloadDomains = kept.reloadDomains;
+      if (kept.undo && !kept.undo.sending) {
+        this._clearUndo();
+        this._undo = kept.undo;
+        this._undoTimer = setInterval(() => this._tickUndo(), 1000);
+      }
+      kept.owner = this;
+      return true;
+    }
 
     // Home Assistant sets `narrow` on sidebar panels when its own sidebar is
     // hidden (phones). The panel then needs its own button to open it.
@@ -536,6 +623,37 @@
     }
 
     _bindEvents() {
+      // A held key would press the button again and again.
+      this.shadowRoot.addEventListener('keydown', (event) => {
+        if (event.repeat && (event.key === 'Enter' || event.key === ' ') && event.target.closest?.('button,summary,a')) event.preventDefault();
+      });
+      // The findings list is one Tab stop; arrows, Home and End move in it.
+      this.shadowRoot.addEventListener('keydown', (event) => {
+        if (!event.target.matches?.('input[data-change]')) return;
+        const boxes = [...this.shadowRoot.querySelectorAll('input[data-change]')];
+        const index = boxes.indexOf(event.target);
+        const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: boxes.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        boxes[next]?.focus();
+      });
+      this.shadowRoot.addEventListener('focusin', (event) => {
+        if (!event.target.matches?.('input[data-change]')) return;
+        this._currentChange = event.target.dataset.change;
+        this.shadowRoot.querySelectorAll('input[data-change][tabindex="0"]').forEach((box) => { box.tabIndex = -1; });
+        event.target.tabIndex = 0;
+        this._renderedHtml = null;
+      });
+      this.shadowRoot.addEventListener('click', (event) => {
+        if (!event.detail) return; // keyboard and scripts
+        if (this._lastTap !== null && event.timeStamp - this._lastTap < SECOND_TAP_MS) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+        const button = event.target.closest?.('button[data-action]');
+        this._lastTap = button && !button.disabled && !QUICK_ACTIONS.has(button.dataset.action) ? event.timeStamp : null;
+      }, true);
       this.shadowRoot.addEventListener('click', (event) => {
         const button = event.target.closest('button[data-action]');
         if (!button || button.disabled) return;
@@ -631,8 +749,13 @@
       return _asText(error?.code || error?.error?.code || 'request_failed');
     }
 
-    _showError(error) {
-      const code = this._errorCode(error);
+    // ``writing``: the request may have changed something before the error.
+    _showError(error, writing = false) {
+      let code = this._errorCode(error);
+      if (code === '3') { // the connection was lost (home-assistant-js-websocket)
+        code = writing ? 'result_unknown' : 'connection_lost';
+        if (writing) this._clearPreview(false);
+      }
       this._setNotice('error', ERROR_MESSAGES[code] || ERROR_MESSAGES.request_failed);
     }
 
@@ -762,6 +885,7 @@
       } finally {
         if (epoch === this._epoch) {
           this._busy = false;
+          this._keepResult();
           this._render();
         }
       }
@@ -812,10 +936,11 @@
         if (Number.isInteger(response.undo_seconds) && response.undo_seconds > 0) this._startUndo(applyOperationId);
         await this._loadBackups(epoch);
       } catch (error) {
-        if (this._errorCode(error) !== 'request_cancelled') this._showError(error);
+        if (this._errorCode(error) !== 'request_cancelled') this._showError(error, true);
       } finally {
         if (epoch === this._epoch) {
           this._busy = false;
+          this._keepResult();
           this._render();
         }
       }
@@ -848,10 +973,11 @@
           : 'Restored and verified files: {count}. Restart Home Assistant after reviewing the result.', values: { count: response.restored, targets: this._reloadTargets() }, extra: summary.entity_names === true ? 'Entity names were not changed.' : '' };
         await this._loadBackups(epoch);
       } catch (error) {
-        if (this._errorCode(error) !== 'request_cancelled') this._showError(error);
+        if (this._errorCode(error) !== 'request_cancelled') this._showError(error, true);
       } finally {
         if (epoch === this._epoch) {
           this._busy = false;
+          this._keepResult();
           // A summary is used once: read the copy again before another restore.
           await this._loadRestoreSummary(epoch);
         }
@@ -906,11 +1032,12 @@
             ? 'Undone: {count} items are back exactly as before the fix. Restart Home Assistant to use the result.'
             : 'Undone: {count} items are back exactly as before the fix.', values: { count: response.undone, targets: this._reloadTargets() } };
       } catch (error) {
-        if (this._errorCode(error) !== 'request_cancelled') this._showError(error);
+        if (this._errorCode(error) !== 'request_cancelled') this._showError(error, true);
       } finally {
         if (epoch === this._epoch) {
           if (this._undo === undo) this._clearUndo();
           this._busy = false;
+          this._keepResult();
           this._render();
         }
       }
@@ -944,6 +1071,7 @@
       } finally {
         if (epoch === this._epoch) {
           this._busy = false;
+          this._keepResult();
           this._render();
         }
       }
@@ -1044,6 +1172,7 @@
       } finally {
         if (epoch === this._epoch) {
           this._busy = false;
+          this._keepResult();
           this._render();
         }
       }
@@ -1167,13 +1296,14 @@
       const t = (message, values) => _esc(this._t(message, values));
       const findings = this._previewState?.findings || [];
       if (!this._previewState) return `<div class="empty">${t('Create a read-only preview to see exact, redacted findings.')}</div>`;
+      const current = findings.find((item) => item.change_id === this._currentChange) || findings[0];
       if (!findings.length) return `<div class="empty success-empty">${t('No encoding fixes were found in the selected targets.')}</div>`;
       return `
-        <div class="findings-head"><span>${t('Redacted findings: {count}', { count: findings.length })}</span><button class="link" data-action="select-all" type="button">${t('Select all')}</button></div>
-        <div class="findings">${findings.map((item) => `
+        <div class="findings-head"><span>${t('Redacted findings: {count}', { count: findings.length })}</span><button class="link" data-action="select-all" type="button" ${this._busy ? 'disabled' : ''}>${t('Select all')}</button></div>
+        <div class="findings" role="group" aria-label="${t('Review redacted findings')}">${findings.map((item) => `
           <label class="finding">
-            <input type="checkbox" data-change="${_esc(item.change_id)}" ${this._selectedChanges.has(item.change_id) ? 'checked' : ''} ${this._busy ? 'disabled' : ''}>
-            <span class="finding-main"><strong>${t(LABELS[item.target_id] || item.target_id)}</strong><small><span>${item.line ? t('Line {line}', { line: item.line }) : t('Registry name')}</span><span>${_esc(item.kind || 'encoding')}</span><span>${t('Ref {ref}', { ref: this._shortRef(item.file_ref || item.entity_ref || 'server') })}</span></small></span>
+            <input type="checkbox" data-change="${_esc(item.change_id)}" tabindex="${item === current ? 0 : -1}" ${this._selectedChanges.has(item.change_id) ? 'checked' : ''} ${this._busy ? 'disabled' : ''}>
+            <span class="finding-main"><strong>${t(LABELS[item.target_id] || item.target_id)}</strong><small><span>${item.line ? t('Line {line}', { line: item.line }) : t('Registry name')}</span><span>${KINDS[item.kind] ? t(KINDS[item.kind]) : _esc(item.kind || t(KINDS.mojibake))}</span><span>${t('Ref {ref}', { ref: this._shortRef(item.file_ref || item.entity_ref || 'server') })}</span></small></span>
             <span class="verified" aria-label="${t('Contents are hidden from the browser')}">${t('Redacted')}</span>
           </label>`).join('')}</div>`;
     }
@@ -1200,7 +1330,7 @@
       if (!summary || summary.status === 'unsupported') return '';
       const t = (message, values) => _esc(this._t(message, values));
       if (summary.status === 'loading') return `<div class="effect" data-restore-summary><p>${t('Reading the copy…')}</p></div>`;
-      if (summary.status === 'error') return `<div class="effect" data-restore-summary data-restore-blocked role="status"><p>${t(ERROR_MESSAGES[summary.code] || ERROR_MESSAGES.restore_preview_failed)}</p></div>`;
+      if (summary.status === 'error') return `<div class="effect" data-restore-summary data-restore-blocked role="alert"><p>${t(ERROR_MESSAGES[summary.code] || ERROR_MESSAGES.restore_preview_failed)}</p></div>`;
       const parts = Object.entries(summary.counts || {}).map(([id, count]) => `${this._t(LABELS[id] || id)}: ${_asText(count)}`).join(', ');
       const lines = [
         t('Restoring this copy puts back files: {count} ({parts}).', { count: summary.files, parts }),
@@ -1274,7 +1404,7 @@
       const findingsScroll = this.shadowRoot.querySelector('.findings')?.scrollTop || 0;
       const scrollPreview = this._renderedPreviewId;
       this._unavailableOpen = this.shadowRoot.querySelector('[data-unavailable-targets]')?.open === true;
-      const focusAttribute = ['data-section', 'data-action', 'data-target', 'data-change', 'data-confirm', 'data-backup-select', 'data-restore-confirm', 'data-unavailable-toggle'].find(key => active?.hasAttribute(key));
+      const focusAttribute = ['data-section', 'data-action', 'data-target', 'data-change', 'data-confirm', 'data-backup-select', 'data-restore-confirm', 'data-unavailable-toggle', 'data-notice'].find(key => active?.hasAttribute(key));
       const focusValue = focusAttribute ? active.getAttribute(focusAttribute) : null;
       const t = (message, values) => _esc(this._t(message, values));
       if (!this._hass) {
@@ -1295,7 +1425,7 @@
         if (html === this._renderedHtml) return;
         this._renderedHtml = html;
         this.shadowRoot.innerHTML = html;
-        if (focusAttribute) this.shadowRoot.querySelector(`[${focusAttribute}="${focusValue}"]`)?.focus({ preventScroll: true });
+        this._returnFocus(focusAttribute, focusValue);
         return;
       }
       const tabs = ['targets', 'review', 'recovery'];
@@ -1305,11 +1435,11 @@
       const selectedCount = this._selectedChanges.size;
       const reload = this._reloadDomains.length ? `<button class="secondary reload" data-action="reload" type="button" ${this._busy ? 'disabled' : ''}>${t('Reload {targets}', { targets: this._reloadTargets() })}</button>` : '';
       const undo = this._undo ? `<button class="secondary undo" data-action="undo" type="button" ${this._busy ? 'disabled' : ''}>${t(this._undo.sending ? 'Undoing…' : 'Undo ({seconds} s)', { seconds: this._undoSeconds() })}</button>` : '';
-      const notice = this._notice ? `<div class="notice ${_esc(this._notice.kind)}" role="status">${_esc(this._t(this._notice.message, this._notice.values))}${this._notice.extra ? ` ${t(this._notice.extra)}` : ''}</div>` : '';
+      const notice = this._notice ? `<div class="notice ${_esc(this._notice.kind)}" data-notice tabindex="-1" role="${this._notice.kind === 'error' ? 'alert' : 'status'}">${_esc(this._t(this._notice.message, this._notice.values))}${this._notice.extra ? ` ${t(this._notice.extra)}` : ''}</div>` : '';
       const preview = this._previewState;
       const confirmation = preview && (preview.findings || []).length ? `
         <div class="effect" data-effect-summary>${this._effectMarkup()}</div>
-        <label class="confirm important"><input type="checkbox" data-confirm ${this._confirmed ? 'checked' : ''}><span>${_esc(this._confirmText())}</span></label>` : '';
+        <label class="confirm important"><input type="checkbox" data-confirm ${this._confirmed ? 'checked' : ''} ${this._busy ? 'disabled' : ''}><span>${_esc(this._confirmText())}</span></label>` : '';
       const html = `
         <style>${this._styles()}</style>
         ${this._toolbar()}
@@ -1324,7 +1454,7 @@
             <button class="primary" data-action="preview" type="button" ${this._busy || !this._selectedTargets.size ? 'disabled' : ''}>${t(this._busy ? 'Working safely…' : 'Create preview')}</button>
           </section>
           <section class="panel" data-section-panel="review" ${activeTab && activeTab !== 'review' ? 'hidden' : ''}>
-            <div class="section-title"><div><span class="eyebrow">${t('Step 2')}</span><h2>${t('Review redacted findings')}</h2></div>${preview ? `<button class="link" data-action="clear-preview" type="button">${t('Clear')}</button>` : ''}</div>
+            <div class="section-title"><div><span class="eyebrow">${t('Step 2')}</span><h2>${t('Review redacted findings')}</h2></div>${preview ? `<button class="link" data-action="clear-preview" type="button" ${this._busy ? 'disabled' : ''}>${t('Clear')}</button>` : ''}</div>
             ${this._truncatedMarkup()}
             ${preview?.completeness === 'partial' ? `<div class="notice warning">${t('Preview is partial because one or more targets were unavailable or invalid UTF-8. Only visible findings can be selected.')}</div>` : ''}
             ${this._findingsMarkup()}
@@ -1341,19 +1471,30 @@
       this._renderedPreviewId = preview?.preview_id || null;
       const findingsList = this.shadowRoot.querySelector('.findings');
       if (findingsList && findingsScroll && scrollPreview && scrollPreview === this._renderedPreviewId) findingsList.scrollTop = findingsScroll;
-      if (focusAttribute) {
-        const next = [...this.shadowRoot.querySelectorAll(`[${focusAttribute}]`)].find(control => control.getAttribute(focusAttribute) === focusValue);
-        if (next && !next.disabled) {
-          next.focus({ preventScroll: true });
-          // Native checkbox activation can finish by blurring the removed input.
-          // Restore only an otherwise lost focus after that activation completes.
-          window.requestAnimationFrame?.(() => {
-            if (next.isConnected && !next.disabled && !this.shadowRoot.activeElement && document.activeElement === document.body) {
-              next.focus({ preventScroll: true });
-            }
-          });
-        }
+      this._returnFocus(focusAttribute, focusValue);
+    }
+
+    // Keep the keyboard where it was. A button that is disabled while the card
+    // works gets the focus back afterwards; when it is gone, the result (or the
+    // first action) gets it. A focus the user moved elsewhere stays there.
+    _returnFocus(attribute, value) {
+      const nowhere = () => !this.shadowRoot.activeElement && (!document.activeElement || document.activeElement === document.body);
+      const wanted = attribute ? { attribute, value } : this._focusWanted;
+      this._focusWanted = null;
+      if (!wanted || !nowhere()) return;
+      let next = [...this.shadowRoot.querySelectorAll(`[${wanted.attribute}]`)].find((control) => control.getAttribute(wanted.attribute) === wanted.value);
+      if (!next || next.disabled) {
+        if (this._busy) { this._focusWanted = wanted; return; }
+        next = this.shadowRoot.querySelector('[data-notice]')
+          || this.shadowRoot.querySelector('button[data-action="preview"]:not([disabled]),button[data-action="local-scan"]:not([disabled])');
       }
+      if (!next) return;
+      next.focus({ preventScroll: true });
+      // Native checkbox activation can finish by blurring the removed input.
+      // Restore only an otherwise lost focus after that activation completes.
+      window.requestAnimationFrame?.(() => {
+        if (next.isConnected && !next.disabled && nowhere()) next.focus({ preventScroll: true });
+      });
     }
 
     _styles() { return `
@@ -1380,7 +1521,7 @@
       .target,.finding,.confirm { display:flex; align-items:flex-start; gap:13px; border:1px solid var(--divider-color); border-radius:12px; padding:15px 16px; cursor:pointer; }
       .target span,.finding-main { display:flex; flex-direction:column; gap:5px; min-width:0; } small,.muted { color:var(--secondary-text-color); font-size:13.5px; line-height:1.65; } .target.disabled { opacity:.55; cursor:not-allowed; }
       input[type=checkbox] { width:18px; height:18px; accent-color:var(--primary-color); flex:0 0 auto; }
-      button,select { font:inherit; } button { border:0; border-radius:10px; min-height:44px; padding:0 18px; font-weight:750; cursor:pointer; line-height:1.25; }
+      button,select { font:inherit; } button { border:0; border-radius:10px; min-height:44px; padding:6px 18px; font-weight:750; cursor:pointer; line-height:1.25; }
       button:disabled,select:disabled { opacity:.48; cursor:not-allowed; }
       button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible { outline:3px solid color-mix(in srgb, var(--primary-color) 40%, transparent); outline-offset:2px; }
       .primary { width:100%; background:var(--primary-color); color:var(--text-primary-color, white); }
@@ -1391,14 +1532,15 @@
       .findings { display:grid; gap:11px; max-height:440px; overflow:auto; padding:3px; }
       .finding { display:grid; grid-template-columns:20px minmax(0,1fr) auto; align-items:center; column-gap:14px; cursor:pointer; min-height:76px; }
       .finding-main strong { line-height:1.45; overflow-wrap:normal; word-break:normal; }
-      .finding-main small { display:flex; flex-wrap:wrap; gap:6px 14px; overflow-wrap:anywhere; }
-      .finding-main small span { white-space:nowrap; }
+      .finding-main small { display:flex; flex-wrap:wrap; gap:6px 14px; }
+      .finding-main small span { overflow-wrap:break-word; min-width:0; }
       .verified { font-size:11.5px; line-height:1.35; padding:5px 9px; }
       .empty,.loading,.permission { padding:32px 28px; text-align:center; color:var(--secondary-text-color); line-height:1.65; }
-      .success-empty { color:var(--primary-text-color); border:1px solid var(--success-color, #16855b); border-left-width:4px; border-radius:12px; }
+      .success-empty { color:var(--primary-text-color); border:1px solid var(--success-color, #16855b); border-left-width:4px; border-radius:12px; margin-bottom:18px; }
       .confirm { margin:18px 0; cursor:pointer; color:var(--secondary-text-color); line-height:1.65; font-size:13.5px; }
       .confirm.important { border-color:color-mix(in srgb, var(--warning-color, #ed8b00) 45%, var(--divider-color)); background:color-mix(in srgb, var(--warning-color, #ed8b00) 8%, transparent); }
       .notice { margin:18px; padding:15px 17px; border-radius:10px; line-height:1.65; font-size:13.5px; border:1px solid transparent; overflow-wrap:break-word; }
+      .notice:focus-visible { outline:3px solid color-mix(in srgb, var(--primary-color) 40%, transparent); outline-offset:2px; }
       .reload-bar { margin:0 18px 18px; display:flex; flex-wrap:wrap; gap:10px; }
       .effect { margin:18px 0 0; padding:12px 16px; border:1px solid var(--divider-color); border-radius:12px; font-size:13.5px; line-height:1.6; color:var(--primary-text-color); overflow-wrap:anywhere; }
       .effect p { margin:4px 0; }
@@ -1464,7 +1606,7 @@
         .panel { margin:6px; padding:10px; }
         .sections { margin:8px 6px; gap:6px; }
         .section-title { gap:8px; }
-        button { padding:0 8px; font-size:13px; overflow-wrap:normal; word-break:normal; hyphens:manual; }
+        button { padding:8px; font-size:13px; overflow-wrap:normal; word-break:normal; hyphens:manual; }
         .target,.finding,.confirm { padding:8px 10px; gap:8px; }
         .target { flex-direction:column; align-items:flex-start; }
         .target span { max-width:100%; }
