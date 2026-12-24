@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -289,6 +290,19 @@ class CopyTests(_Server):
         self.assertTrue(removed)
         self.assertNotIn(newest, removed)
         self.assertEqual(backup.list_backups(self.hass)[0]["backup_id"], newest)
+
+    def test_restore_order_does_not_depend_on_the_file_system(self) -> None:
+        self.files(automations=BROKEN, scripts="x:\n  alias: Å»uk\n")
+        copy = self.fix("automations", "scripts")["backup_id"]
+        walk = os.walk
+
+        def reversed_walk(*args, **kwargs):
+            for current, directories, filenames in walk(*args, **kwargs):
+                yield current, directories, sorted(filenames, reverse=True)
+
+        with mock.patch.object(backup.os, "walk", reversed_walk):
+            listed = backup.preview_restore(self.hass, copy)["files"]
+        self.assertEqual([item["file"] for item in listed], ["automations.yaml", "scripts.yaml"])
 
     def test_restore_creates_a_removed_folder_again(self) -> None:
         self.files(packages__sub__deep__a=BROKEN)

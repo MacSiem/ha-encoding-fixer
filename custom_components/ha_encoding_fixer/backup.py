@@ -842,6 +842,8 @@ def _plan_restore(
 
     if not plans:
         raise ValueError("Backup contains no restorable files")
+    # os.walk order depends on the file system: list and write in name order.
+    plans.sort(key=lambda plan: plan["relative_path"])
     return config_root, backup_root, plans, registry
 
 
