@@ -69,7 +69,7 @@ test('narrow cards wrap status, labels and actions without clipping at tiny widt
   const compact = source.split('@container family-encoding (width < 300px)')[1].split('@container family-encoding (width < 120px)')[0];
   const tiny = source.split('@container family-encoding (width < 120px)')[1].split('`; }')[0];
   assert.match(compact, /ha-card \* \{ min-width:0; overflow-wrap:anywhere;/);
-  assert.match(compact, /\.shield,\.status-dot,\.lock \{ white-space:normal; max-width:100%;/);
+  assert.match(compact, /\.shield,\.status-dot,\.lock \{ display:inline-block; white-space:normal; max-width:100%;/);
   assert.match(compact, /\.target strong,\.target small \{[^}]*overflow-wrap:anywhere/);
   assert.doesNotMatch(compact, /\.target strong,\.target small \{[^}]*text-overflow:ellipsis/);
   assert.match(tiny, /\.panel \{ margin:2px; padding:4px;/);

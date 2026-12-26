@@ -1674,15 +1674,15 @@
       @container family-encoding (width < 300px) {
         header { padding:14px 10px; } h1 { font-size:22px; } h2 { font-size:16px; }
         ha-card * { min-width:0; overflow-wrap:anywhere; }
-        .shield,.status-dot,.lock { white-space:normal; max-width:100%; }
+        .shield,.status-dot,.lock { display:inline-block; white-space:normal; max-width:100%; }
         header p { line-height:1.5; }
-        .panel { margin:6px; padding:10px; }
+        .panel { margin:4px; padding:6px 4px; }
         .sections { margin:8px 6px; gap:6px; }
         .section-title { gap:8px; }
-        button { padding:8px; overflow-wrap:anywhere; word-break:normal; }
-        .target,.finding,.confirm { padding:8px 10px; gap:8px; }
+        :host button { padding:8px; overflow-wrap:anywhere; word-break:normal; }
+        .target,.finding,.confirm { padding:6px 4px; gap:8px; }
         .finding { grid-template-columns:minmax(0,1fr); }
-        .finding-main strong { font-size:13px; }
+        .finding-main strong { font-size:13px; overflow-wrap:anywhere; }
         .effect { padding:8px; font-size:13px; overflow-wrap:break-word; }
         .target { flex-direction:column; align-items:flex-start; }
         .target span { max-width:100%; }
