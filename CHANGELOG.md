@@ -10,16 +10,16 @@
 - If the integration fails to start, it cleans up what that attempt created. Your copies and existing dashboard resources stay.
 - If cleaning up after an interrupted fix cannot be verified, Settings → System → Repairs now shows it too.
 - Correct text is no longer changed by mistake. Until now names such as `DĹŽKA`, `LUMINĂ BAIE` with a no-break space, `Taste „Ä“` or `1,5 Å…`, correct `\u00e9` escapes and text that had lost characters could be offered as "fixes", and some repairs gave back wrong characters. A fix is now offered only when every broken character in the line can be read back with certainty and nothing broken is left over. When in doubt the whole line stays as it is, also when it mixes broken and correct letters or quotes a broken character as an example. Fewer broken texts are therefore fixed than before; the README says which ones stay and how many.
-- A fix can no longer change the structure of a YAML file or the type of a value: the file is read before and after, and a line that would change either is left alone.
+- A fix can no longer change the structure of a YAML file or the type of a value: the file is read before and after. If the original cannot be parsed and compared, no automatic fix is offered for that file.
 - The card, the options, the action and the Repairs entries are written in plain language, for example **Check**, **Fix 3 places** and **Backups**. The sensors are now called "Broken characters found", "Fixes found" and "Last backup that can be restored"; entity IDs and names you gave them stay.
-- If Home Assistant is stopped while several files or names are being fixed or restored, Settings → System → Repairs lists after the next start which files were written, which were not, and what to do.
+- If Home Assistant is stopped while several files or names are being fixed or restored, Settings → System → Repairs lists after the next start which files were written, which were not, and what to do. Each warning and its copy remain through unrelated operations and restarts until recovery or manual review.
 - For files in `packages/` an administrator sees the file name instead of an internal identifier. Household members do not get it.
 - The number of places is the same in the results, on the button and in the message after a fix or undo.
 - A successful fix stays shown as successful when only the list of backups cannot be refreshed. After a lost connection the list is read again.
 - A Repairs entry about a failed fix, undo or restore names the backup that was made right before that change.
 - Backups: a clock that goes back no longer makes the newest copy look old, copies of entity names made by earlier versions keep counting, and a file can be restored even when its folder was deleted.
 - Files that use `!secret`, `!include` or `!env_var` can now be repaired and restored. Before, such a file was rejected as invalid YAML. `secrets.yaml` and included files are not opened for this check.
-- A repaired or restored file keeps its owner and group, and a file set to read-only is no longer replaced; the card says why.
+- A repaired or restored existing file keeps its current permissions, owner and group. A missing file gets its copy’s permissions; an identical file is not replaced. A file set to read-only is no longer replaced; the card says why.
 - One file with an unusual name in `packages/` no longer stops the whole check.
 - Checking entity names no longer runs in Home Assistant's event loop.
 - In the card a held Enter key or a second tap runs one action only, and never presses the button that has just moved under your finger. The keyboard focus moves to the result, and the list of findings is one Tab stop with arrow keys inside. The result and **Undo** stay when Home Assistant rebuilds the card.

@@ -86,46 +86,57 @@ def _activation_advice(file_target_ids: list[str]) -> dict[str, Any]:
     return {"restart_recommended": bool(targets), "reload_domains": []}
 
 
-def _report_rollback_failed(hass: HomeAssistant, backup_id: str) -> None:
-    """Tell the administrator in Repairs that data may be half-changed."""
+def _warning_id(kind: str, *, recoverable: bool = False) -> str:
+    # Separate persistent issues prevent one interruption replacing another.
+    return f"{kind}_{'files_' if recoverable else 'manual_'}{secrets.token_hex(8)}"
+
+
+def _warning_entries(hass: HomeAssistant) -> list[tuple[str, dict[str, Any]]]:
+    """Read persistent Repairs; callers fail closed if the registry is unavailable."""
+    result = []
+    for (domain, issue_id), issue in ir.async_get(hass).issues.items():
+        if domain != DOMAIN or not any(issue_id == kind or issue_id.startswith(kind + "_") for kind in (ISSUE_INTERRUPTED, ISSUE_ROLLBACK_FAILED)):
+            continue
+        placeholders = issue.get("translation_placeholders", {}) if isinstance(issue, dict) else issue.translation_placeholders
+        result.append((issue_id, placeholders or {}))
+    return result
+
+
+def _report_rollback_failed(hass: HomeAssistant, backup_id: str, *, recoverable: bool = False) -> None:
+    """Keep every incomplete rollback, including its own recovery copy."""
     try:
         ir.async_create_issue(
-            hass,
-            DOMAIN,
-            ISSUE_ROLLBACK_FAILED,
-            is_fixable=False,
-            is_persistent=True,
-            severity=ir.IssueSeverity.ERROR,
+            hass, DOMAIN, _warning_id(ISSUE_ROLLBACK_FAILED, recoverable=recoverable),
+            is_fixable=False, is_persistent=True, severity=ir.IssueSeverity.ERROR,
             translation_key=ISSUE_ROLLBACK_FAILED,
             translation_placeholders={"backup_id": backup_id},
         )
-    except Exception:  # noqa: BLE001 - reporting must not hide the real error
+    except Exception:  # noqa: BLE001
         _LOGGER.warning("Encoding Fixer could not create the Repairs entry")
 
 
-def _clear_issues(hass: HomeAssistant, *issue_ids: str) -> None:
-    for issue_id in issue_ids:
-        try:
-            ir.async_delete_issue(hass, DOMAIN, issue_id)
-        except Exception:  # noqa: BLE001
-            pass
+def _clear_recovered_issues(hass: HomeAssistant, backup_id: str) -> None:
+    """Only a verified restoration of the named complete file copy resolves it."""
+    try:
+        for issue_id, values in _warning_entries(hass):
+            if values.get("backup_id") == backup_id and (
+                issue_id.startswith(ISSUE_INTERRUPTED + "_files_")
+                or issue_id.startswith(ISSUE_ROLLBACK_FAILED + "_files_")
+            ):
+                ir.async_delete_issue(hass, DOMAIN, issue_id)
+    except Exception:  # noqa: BLE001 - never silently clear uncertain warnings
+        _LOGGER.warning("Encoding Fixer could not check recovery warnings")
 
 
 async def async_report_interrupted(hass: HomeAssistant) -> None:
-    """At start-up: say in Repairs what an interrupted operation left behind."""
+    """At start-up, report each interruption without losing earlier reports."""
     try:
         found = await hass.async_add_executor_job(backup.interrupted_operation, hass)
         if found is not None:
             ir.async_create_issue(
-                hass,
-                DOMAIN,
-                ISSUE_INTERRUPTED,
-                is_fixable=False,
-                is_persistent=True,
-                severity=ir.IssueSeverity.WARNING,
-                translation_key=(
-                    "interrupted_fix" if found["action"] == "fix" else "interrupted_restore"
-                ),
+                hass, DOMAIN, _warning_id(ISSUE_INTERRUPTED, recoverable=not found["names"]),
+                is_fixable=False, is_persistent=True, severity=ir.IssueSeverity.WARNING,
+                translation_key=("interrupted_fix" if found["action"] == "fix" else "interrupted_restore"),
                 translation_placeholders={
                     "backup_id": found["backup_id"],
                     "done": "\n".join(f"- {path}" for path in found["done"]) or "-",
@@ -135,8 +146,8 @@ async def async_report_interrupted(hass: HomeAssistant) -> None:
             )
         await hass.async_add_executor_job(backup.end_operation, hass)
     except FileNotFoundError:
-        pass  # no copy was ever made
-    except Exception:  # noqa: BLE001 - never a reason not to start
+        pass
+    except Exception:  # noqa: BLE001
         _LOGGER.warning("Encoding Fixer could not check for an interrupted operation")
 
 
@@ -340,12 +351,16 @@ class EncodingFixerWorkflow:
     async def _async_prune_backups(self, *protected: str) -> None:
         """Apply backup retention after a verified operation; never fail it."""
         try:
+            warnings = _warning_entries(self.hass)
+            protected_ids = {values.get("backup_id") for _, values in warnings}
+            if any(not item for item in protected_ids):
+                return  # An older or damaged warning has no safe copy ID.
             await self.hass.async_add_executor_job(
                 partial(
                     backup.prune_backups,
                     self.hass,
                     BACKUP_RETENTION,
-                    protected=frozenset(item for item in protected if item),
+                    protected=frozenset(item for item in (*protected, *protected_ids) if item),
                 )
             )
         except Exception:  # noqa: BLE001 - retention is best effort
@@ -763,7 +778,7 @@ class EncodingFixerWorkflow:
                             _LOGGER.error(
                                 "Encoding Fixer cancellation cleanup failed (rollback_failed)"
                             )
-                            _report_rollback_failed(self.hass, backup_id)
+                            _report_rollback_failed(self.hass, backup_id, recoverable=not entity_changes)
                         raise cancel_err
                     except Exception as err:  # noqa: BLE001
                         if not await self._async_rollback_entities(applied_entities):
@@ -811,7 +826,6 @@ class EncodingFixerWorkflow:
                     result=result,
                 )
                 await self._async_prune_backups(backup_id)
-                _clear_issues(self.hass, ISSUE_INTERRUPTED)
                 return result
             except workflow.WorkflowError as err:
                 self._remember_operation(
@@ -821,7 +835,7 @@ class EncodingFixerWorkflow:
                     error=err.code,
                 )
                 if err.code == "rollback_failed" and backup_id:
-                    _report_rollback_failed(self.hass, backup_id)
+                    _report_rollback_failed(self.hass, backup_id, recoverable=not entity_changes)
                 raise
             except Exception as err:  # noqa: BLE001
                 self._remember_operation(
@@ -916,7 +930,7 @@ class EncodingFixerWorkflow:
                 )
                 self._remember_operation(owner, operation_id, fingerprint, error=code)
                 if code == "rollback_failed":
-                    _report_rollback_failed(self.hass, record["backup_id"])
+                    _report_rollback_failed(self.hass, record["backup_id"], recoverable=not record["entities"])
                 if cancellation is not None:
                     raise cancellation from err
                 raise workflow.WorkflowError(code) from err
@@ -1069,7 +1083,7 @@ class EncodingFixerWorkflow:
                 await self._async_prune_backups(
                     backup_id, restored["rollback_backup_id"]
                 )
-                _clear_issues(self.hass, ISSUE_ROLLBACK_FAILED, ISSUE_INTERRUPTED)
+                _clear_recovered_issues(self.hass, backup_id)
                 if cancellation is not None:
                     raise cancellation
                 return result
@@ -1077,7 +1091,7 @@ class EncodingFixerWorkflow:
                 if isinstance(err, backup.RollbackIncomplete):
                     code = "rollback_failed"
                     # The files as they were before this restore.
-                    _report_rollback_failed(self.hass, err.backup_id)
+                    _report_rollback_failed(self.hass, err.backup_id, recoverable=err.complete)
                 elif isinstance(err, backup.RestoreStale):
                     code = "stale_restore_preview"
                 elif isinstance(err, backup.ReadOnlyTarget):

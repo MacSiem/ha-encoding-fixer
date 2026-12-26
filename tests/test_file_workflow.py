@@ -96,6 +96,7 @@ def _load_websocket_module():
     def async_delete_issue(_hass, domain, issue_id):
         issue_registry.issues.pop((domain, issue_id), None)
 
+    issue_registry.async_get = lambda _hass: types.SimpleNamespace(issues=issue_registry.issues)
     issue_registry.async_create_issue = async_create_issue
     issue_registry.async_delete_issue = async_delete_issue
     helpers.issue_registry = issue_registry

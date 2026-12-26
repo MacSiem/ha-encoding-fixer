@@ -184,7 +184,7 @@ class UndoTests(unittest.TestCase):
             with self.assertRaises(self.ws.workflow.WorkflowError) as err:
                 self._undo("operation-apply-000001", "operation-undo-0000001")
         self.assertEqual(err.exception.code, "rollback_failed")
-        issue = self.ws.ir.issues[(self.ws.DOMAIN, "rollback_failed")]
+        issue = next(value for (domain, name), value in self.ws.ir.issues.items() if domain == self.ws.DOMAIN and name.startswith("rollback_failed_"))
         self.assertEqual(issue["translation_key"], "rollback_failed")
         self.assertFalse(issue["is_fixable"])
 
@@ -267,7 +267,7 @@ class UndoTests(unittest.TestCase):
 
 
 class RestoreRepairTests(unittest.TestCase):
-    def test_incomplete_restore_rollback_opens_repair_and_success_closes_it(self) -> None:
+    def test_unrelated_restore_does_not_close_incomplete_rollback(self) -> None:
         ws = _load_websocket_module()
         ws.ir.issues.clear()
         with tempfile.TemporaryDirectory() as name:
@@ -284,10 +284,10 @@ class RestoreRepairTests(unittest.TestCase):
                 with self.assertRaises(ws.workflow.WorkflowError) as err:
                     asyncio.run(service.async_restore(admin, backup_id, "operation-restore-0001", True))
             self.assertEqual(err.exception.code, "rollback_failed")
-            issue = ws.ir.issues[(ws.DOMAIN, "rollback_failed")]
+            issue = next(value for (domain, name), value in ws.ir.issues.items() if domain == ws.DOMAIN and name.startswith("rollback_failed_"))
             self.assertEqual(issue["translation_placeholders"], {"backup_id": "20261216-101010"})
             asyncio.run(service.async_restore(admin, backup_id, "operation-restore-0002", True))
-            self.assertEqual(ws.ir.issues, {})
+            self.assertTrue(ws.ir.issues)
 
 
 class RepairTranslationTests(unittest.TestCase):

@@ -55,9 +55,10 @@ class _Server(unittest.TestCase):
 
     def start(self) -> dict | None:
         """What a start of Home Assistant reports."""
-        self.ws.ir.issues.clear()
+        before = set(self.ws.ir.issues)
         asyncio.run(self.ws.async_report_interrupted(self.hass))
-        return self.ws.ir.issues.get((self.ws.DOMAIN, "interrupted"))
+        new = set(self.ws.ir.issues) - before
+        return self.ws.ir.issues[next(iter(new))] if new else None
 
 
 class InterruptedTests(_Server):
@@ -123,11 +124,11 @@ class InterruptedTests(_Server):
                 self.assertFalse(self.marker.exists())
                 self.assertIsNone(self.start())
 
-    def test_next_fix_removes_the_entry(self) -> None:
+    def test_next_fix_keeps_unresolved_legacy_entry(self) -> None:
         self.files(automations=BROKEN, scripts="x:\n  alias: Å»uk\n")
         self.ws.ir.issues[(self.ws.DOMAIN, "interrupted")] = {}
         self.fix("automations", "scripts")
-        self.assertEqual(self.ws.ir.issues, {})
+        self.assertIn((self.ws.DOMAIN, "interrupted"), self.ws.ir.issues)
 
     def test_nothing_is_reported_after_a_finished_or_failed_operation(self) -> None:
         self.files(automations=BROKEN, scripts="x:\n  alias: Å»uk\n")
@@ -186,7 +187,7 @@ class RightCopyTests(_Server):
             with self.assertRaises(self.ws.workflow.WorkflowError) as caught:
                 asyncio.run(self.service.async_undo(ADMIN, "operation-apply-0001", "operation-undo-0001"))
         self.assertEqual(caught.exception.code, "rollback_failed")
-        issue = self.ws.ir.issues[(self.ws.DOMAIN, "rollback_failed")]
+        issue = next(value for (domain, name), value in self.ws.ir.issues.items() if domain == self.ws.DOMAIN and name.startswith("rollback_failed_"))
         self.assertEqual(issue["translation_placeholders"], {"backup_id": backup_id})
 
     def test_failed_restore_names_the_copy_made_just_before_it(self) -> None:
@@ -206,7 +207,7 @@ class RightCopyTests(_Server):
             with self.assertRaises(self.ws.workflow.WorkflowError) as caught:
                 asyncio.run(self.service.async_restore(ADMIN, restored, "operation-restore-0001", True))
         self.assertEqual(caught.exception.code, "rollback_failed")
-        named = self.ws.ir.issues[(self.ws.DOMAIN, "rollback_failed")]["translation_placeholders"]["backup_id"]
+        named = next(value for (domain, name), value in self.ws.ir.issues.items() if domain == self.ws.DOMAIN and name.startswith("rollback_failed_"))["translation_placeholders"]["backup_id"]
         self.assertNotEqual(named, restored)
         copy = self.root / backup.BACKUP_DIR_NAME / named / "automations.yaml"
         self.assertEqual(copy.read_bytes(), now)
@@ -244,7 +245,7 @@ class CountAndNameTests(_Server):
 class YamlTests(_Server):
     def test_change_of_a_type_or_the_structure_is_never_offered(self) -> None:
         self.assertTrue(workflow._same_yaml("name: Å»uk\n", "name: Żuk\n"))
-        self.assertTrue(workflow._same_yaml("a: !secret x\nname: &n Ã\x81\nb: *n\n", "a: !secret x\nname: &n Á\nb: *n\n"))
+        self.assertTrue(workflow._same_yaml("a: !secret x\nname: &n Å»uk\nb: *n\n", "a: !secret x\nname: &n Żuk\nb: *n\n"))
         for after in ("name: 12\n", "name: true\n", "name: [a]\n", "name: a: b\n", "other: Żuk\n",
                       "name: Żuk\nb: 1\n", "name: 'Żuk'\n", "- Żuk\n", "name:\n"):
             with self.subTest(after=after):

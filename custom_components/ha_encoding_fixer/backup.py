@@ -54,9 +54,10 @@ class RollbackIncomplete(OSError):
     ``backup_id`` is the copy of the files as they were before the restore.
     """
 
-    def __init__(self, backup_id: str) -> None:
+    def __init__(self, backup_id: str, *, complete: bool = False) -> None:
         super().__init__("restore failed and rollback was incomplete")
         self.backup_id = backup_id
+        self.complete = complete
 
 
 class RestoreStale(OSError):
@@ -828,14 +829,16 @@ def _plan_restore(
                 missing_parent=True,
             )
             original = _read_regular(target) if target.exists() else None
-            if original is not None and original != (data, source_mode):
+            mode = original[1] if original is not None else source_mode
+            if original is not None and original != (data, mode):
                 ensure_writable(target)
             plans.append(
                 {
                     "relative_path": relative_path,
                     "target": target,
                     "data": data,
-                    "mode": source_mode,
+                    "mode": mode,
+                    "source_mode": source_mode,
                     "original": original,
                 }
             )
@@ -859,7 +862,7 @@ def _restore_digests(
 ) -> dict[str, tuple[str | None, str | None]]:
     return {
         plan["relative_path"]: (
-            _digest((plan["data"], plan["mode"])),
+            _digest((plan["data"], plan["source_mode"])),
             _digest(plan["original"]),
         )
         for plan in plans
@@ -921,7 +924,7 @@ def restore_backup(
     if expected is not None and _restore_digests(plans) != expected:
         raise RestoreStale("changed since the preview")
 
-    expected_inventory = {plan["relative_path"]: (plan["data"], plan["mode"]) for plan in plans}
+    expected_inventory = {plan["relative_path"]: (plan["data"], plan["source_mode"]) for plan in plans}
     if _backup_inventory(backup_root, files_only=files_only) != expected_inventory:
         raise OSError("backup changed")
 
@@ -944,13 +947,14 @@ def restore_backup(
 
     changed: list[dict[str, Any]] = []
     folders: list[Path] = []
-    several = len(plans) > 1
+    write_plans = [plan for plan in plans if plan["original"] != (plan["data"], plan["mode"])]
+    several = len(write_plans) > 1
     if several:
         begin_operation(
             hass,
             "restore",
             backup_id,
-            {plan["relative_path"]: (plan["data"], plan["mode"]) for plan in plans},
+            {plan["relative_path"]: (plan["data"], plan["mode"]) for plan in write_plans},
         )
     try:
         if _backup_inventory(backup_root, files_only=files_only) != expected_inventory:
@@ -959,13 +963,17 @@ def restore_backup(
             # Roll back this target even if replace succeeded but fsync or
             # readback verification raises before the write helper returns.
             source = _assert_no_symlink_path(config_root, str((backup_root / plan["relative_path"]).relative_to(config_root)), regular=True)
-            if _read_regular(source) != (plan["data"], plan["mode"]):
+            if _read_regular(source) != (plan["data"], plan["source_mode"]):
                 raise OSError("backup changed")
             _ensure_safe_parent(config_root, plan["relative_path"], folders)
             target = _assert_no_symlink_path(config_root, plan["relative_path"], regular=False)
             current = _read_regular(target) if target.exists() else None
             if current != plan["original"]:
                 raise OSError("target changed")
+            if current == (plan["data"], plan["mode"]):
+                continue
+            if current is not None:
+                ensure_writable(target)
             changed.append(plan)
             _atomic_write(target, plan["data"], plan["mode"])
             if plan["original"] is None:
@@ -1001,7 +1009,7 @@ def restore_backup(
             except OSError:
                 pass
         if rollback_failed:
-            raise RollbackIncomplete(rollback_backup_id)
+            raise RollbackIncomplete(rollback_backup_id, complete=all(plan["original"] is not None for plan in plans))
         raise
     finally:
         if several:

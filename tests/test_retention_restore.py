@@ -329,7 +329,7 @@ class CancelledCleanupTests(_MixedCopy):
             ws.workflow, "rollback_file_transaction", return_value=False
         ):
             asyncio.run(scenario())
-        self.assertIn((ws.DOMAIN, "rollback_failed"), ws.ir.issues)
+        self.assertTrue(any(domain == ws.DOMAIN and name.startswith("rollback_failed_") for domain, name in ws.ir.issues))
 
 
 if __name__ == "__main__":

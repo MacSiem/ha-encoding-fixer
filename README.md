@@ -57,12 +57,14 @@ Every write follows the same contract:
    Assistant uses. Tags such as `!secret` and `!include` are accepted but not
    followed, so another broken file does not block the repair. The file is
    read before and after: the structure, the keys and the type of every value
-   must stay the same, or the line is left alone.
+   must stay the same, or the line is left alone. If the original file cannot
+   be parsed and compared, no automatic fix is offered for that file.
 7. Atomically replace files, fsync them and verify readback.
 8. Roll back the complete changed set if any write or verification fails.
 
-A replaced file keeps its permissions, owner and group; if they cannot be kept,
-nothing is changed. A file set to read-only is not changed at all. Everything
+A replaced file keeps its current permissions, owner and group; if they cannot be kept,
+nothing is changed. Restoring a missing file uses the permissions of its copy.
+A file set to read-only is not changed at all; an identical file is not replaced. Everything
 outside the repaired characters stays byte for byte: line ends, a missing last
 line end, comments and blank lines. If Home Assistant or the host stops in the
 middle of a write, every file is either completely old or completely new, and
@@ -71,7 +73,10 @@ be deleted. A fix, undo or restore of several files that is cut off this way is 
 finished or undone by itself. A small note next to the backups
 (`ha_encoding_fixer_backups/.operation.json`) is checked at the next start, and
 Settings → System → Repairs then lists which files were written, which were not,
-and what to do. A hard link
+and what to do. Each unresolved warning and its copy stay through unrelated
+operations and restarts. Restoring its named copy clears a files-only warning;
+when names or other changes need checking, review them and dismiss the warning
+manually. A hard link
 to a repaired file (for example in a snapshot folder) keeps the old content.
 
 If a mixed file/entity apply is cancelled while a filesystem write is still

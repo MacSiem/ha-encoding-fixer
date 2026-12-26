@@ -63,13 +63,11 @@ def _same_yaml(before: str, after: str) -> bool:
     import yaml
 
     loader = _yaml_loader()
-    # Halves of broken characters that YAML does not read, or reads as line ends.
-    readable = {code: "x" for code in range(0x7F, 0xA0)}
     try:
-        first = yaml.compose(before.translate(readable), Loader=loader)
+        first = yaml.compose(before, Loader=loader)
     except (yaml.YAMLError, ValueError, RecursionError):
-        # Not a file Home Assistant can load; the result is checked on its own.
-        return True
+        # Without a parse tree there is no way to prove structural safety.
+        return False
     try:
         second = yaml.compose(after, Loader=loader)
     except (yaml.YAMLError, ValueError, RecursionError):
