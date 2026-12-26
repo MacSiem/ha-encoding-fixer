@@ -73,6 +73,8 @@ async def test_action_and_commands_say_not_loaded_after_the_permission_check(
     else:
         assert await async_setup_component(hass, "http", {})
         assert await async_setup_component(hass, DOMAIN, {})
+        # Finish frontend's deferred startup before fixture shutdown flushes stores.
+        await hass.async_block_till_done()
     await _assert_action_not_loaded(hass)
     admin = await hass_ws_client(hass)
     household = await hass_ws_client(hass, hass_read_only_access_token)
@@ -91,6 +93,8 @@ async def test_action_and_commands_say_not_loaded_after_the_permission_check(
 async def test_not_loaded_message_is_translated(hass):
     assert await async_setup_component(hass, "http", {})
     assert await async_setup_component(hass, DOMAIN, {})
+    # Finish frontend's deferred startup before fixture shutdown flushes stores.
+    await hass.async_block_till_done()
     for language, expected in (("en", "Encoding Fixer is not loaded."), ("pl", "Encoding Fixer nie jest załadowany.")):
         strings = await async_get_translations(hass, language, "exceptions", [DOMAIN])
         assert strings[f"component.{DOMAIN}.exceptions.not_loaded.message"].startswith(expected)
