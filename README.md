@@ -74,9 +74,11 @@ finished or undone by itself. A small note next to the backups
 (`ha_encoding_fixer_backups/.operation.json`) is checked at the next start, and
 Settings → System → Repairs then lists which files were written, which were not,
 and what to do. Each unresolved warning and its copy stay through unrelated
-operations and restarts. Restoring its named copy clears a files-only warning;
-when names or other changes need checking, review them and dismiss the warning
-manually. A hard link
+operations and restarts. Check the files, names and the backup contents yourself;
+restoring a copy does not close a warning. Once everything is safe, choose Ignore
+in Repairs. The issue stays recorded as ignored, but its backup is no longer
+protected from normal retention; unignoring it protects any remaining copy again.
+A hard link
 to a repaired file (for example in a snapshot folder) keeps the old content.
 
 If a mixed file/entity apply is cancelled while a filesystem write is still

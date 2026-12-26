@@ -97,6 +97,9 @@ def _warning_entries(hass: HomeAssistant) -> list[tuple[str, dict[str, Any]]]:
     for (domain, issue_id), issue in ir.async_get(hass).issues.items():
         if domain != DOMAIN or not any(issue_id == kind or issue_id.startswith(kind + "_") for kind in (ISSUE_INTERRUPTED, ISSUE_ROLLBACK_FAILED)):
             continue
+        dismissed = issue.get("dismissed_version") if isinstance(issue, dict) else issue.dismissed_version
+        if dismissed is not None:
+            continue  # Ignoring is explicit confirmation, not deletion of the issue.
         placeholders = issue.get("translation_placeholders", {}) if isinstance(issue, dict) else issue.translation_placeholders
         result.append((issue_id, placeholders or {}))
     return result
@@ -113,19 +116,6 @@ def _report_rollback_failed(hass: HomeAssistant, backup_id: str, *, recoverable:
         )
     except Exception:  # noqa: BLE001
         _LOGGER.warning("Encoding Fixer could not create the Repairs entry")
-
-
-def _clear_recovered_issues(hass: HomeAssistant, backup_id: str) -> None:
-    """Only a verified restoration of the named complete file copy resolves it."""
-    try:
-        for issue_id, values in _warning_entries(hass):
-            if values.get("backup_id") == backup_id and (
-                issue_id.startswith(ISSUE_INTERRUPTED + "_files_")
-                or issue_id.startswith(ISSUE_ROLLBACK_FAILED + "_files_")
-            ):
-                ir.async_delete_issue(hass, DOMAIN, issue_id)
-    except Exception:  # noqa: BLE001 - never silently clear uncertain warnings
-        _LOGGER.warning("Encoding Fixer could not check recovery warnings")
 
 
 async def async_report_interrupted(hass: HomeAssistant) -> None:
@@ -1083,7 +1073,6 @@ class EncodingFixerWorkflow:
                 await self._async_prune_backups(
                     backup_id, restored["rollback_backup_id"]
                 )
-                _clear_recovered_issues(self.hass, backup_id)
                 if cancellation is not None:
                     raise cancellation
                 return result

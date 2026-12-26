@@ -115,7 +115,7 @@ class Warnings(_Server):
         asyncio.run(self.ws.async_report_interrupted(self.hass))
         self.assertTrue(any(x.get('translation_placeholders', {}).get('backup_id') == old for x in self.ws.ir.issues.values()))
         asyncio.run(self.service.async_restore(ADMIN, old, 'operation-restore-original', True))
-        self.assertFalse(any(x.get('translation_placeholders', {}).get('backup_id') == old for x in self.ws.ir.issues.values()))
+        self.assertTrue(any(x.get('translation_placeholders', {}).get('backup_id') == old for x in self.ws.ir.issues.values()))
 
     def test_two_interrupted_operations_keep_both_warnings(self):
         self.files(automations=BROKEN, scripts='x:\n  alias: Å»uk\n')
@@ -149,7 +149,7 @@ class Warnings(_Server):
         self.ws._report_rollback_failed(self.hass, second, recoverable=True)
         asyncio.run(self.service.async_restore(ADMIN, first, 'operation-restore-first', True))
         ids = {x.get('translation_placeholders', {}).get('backup_id') for x in self.ws.ir.issues.values()}
-        self.assertNotIn(first, ids)
+        self.assertIn(first, ids)
         self.assertIn(second, ids)
 
     def test_manual_rollback_warning_survives_matching_file_restore(self):
@@ -171,3 +171,31 @@ class Warnings(_Server):
         asyncio.run(self.service._async_prune_backups())
         self.assertTrue((self.root / backup.BACKUP_DIR_NAME / copy).is_dir())
         self.assertLess(len(backup.list_backups(self.hass)), 15)
+
+    def test_substituted_copy_cannot_close_a_warning(self):
+        self.files(automations=BROKEN)
+        copy = backup.create_backup_dir(self.hass)
+        backup.copy_file_to_backup(self.hass, copy, 'automations.yaml')
+        self.ws._report_rollback_failed(self.hass, copy, recoverable=True)
+        (self.root / backup.BACKUP_DIR_NAME / copy / 'automations.yaml').write_text('- alias: different valid YAML\n')
+        preview = asyncio.run(self.service.async_preview_restore(ADMIN, copy))
+        asyncio.run(self.service.async_restore(ADMIN, copy, 'operation-replaced-copy', True, preview['preview_id']))
+        self.assertTrue(self.ws.ir.issues)
+
+    def test_ignored_warning_does_not_permanently_protect_copy(self):
+        self.files(automations=BROKEN)
+        copy = backup.create_backup_dir(self.hass)
+        backup.copy_file_to_backup(self.hass, copy, 'automations.yaml')
+        self.ws._report_rollback_failed(self.hass, copy, recoverable=True)
+        entry = next(iter(self.ws.ir.issues.values()))
+        entry['dismissed_version'] = '2026.10.0'
+        self.assertEqual(self.ws._warning_entries(self.hass), [])
+        entry['dismissed_version'] = None
+        self.assertEqual(self.ws._warning_entries(self.hass)[0][1]['backup_id'], copy)
+        entry['dismissed_version'] = '2026.10.0'
+        for _ in range(25):
+            newer = backup.create_backup_dir(self.hass)
+            backup.copy_file_to_backup(self.hass, newer, 'automations.yaml')
+        asyncio.run(self.service._async_prune_backups())
+        self.assertFalse((self.root / backup.BACKUP_DIR_NAME / copy).exists())
+        self.assertTrue(self.ws.ir.issues)  # Ignoring is not deleting the issue.

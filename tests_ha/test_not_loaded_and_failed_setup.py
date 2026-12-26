@@ -224,8 +224,11 @@ async def test_what_household_members_can_see_names_no_file_entity_or_text(hass,
     from custom_components.ha_encoding_fixer.websocket_api import _report_rollback_failed
 
     _report_rollback_failed(hass, BACKUP_ID)
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, "rollback_failed")
-    assert issue.translation_placeholders == {"backup_id": BACKUP_ID}
+    issues = [issue for (domain, name), issue in ir.async_get(hass).issues.items()
+              if domain == DOMAIN and name.startswith("rollback_failed_")]
+    assert len(issues) == 1
+    assert issues[0].translation_key == "rollback_failed"
+    assert issues[0].translation_placeholders == {"backup_id": BACKUP_ID}
     assert events
     visible = str([state.as_dict() for state in hass.states.async_all()]) + str(events)
     for private in ("Sekretna", "automations.yaml"):
