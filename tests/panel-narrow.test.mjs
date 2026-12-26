@@ -63,3 +63,17 @@ test('half-width card keeps whole words: narrow container rules and full-text ti
     assert.equal(strong.getAttribute('title'), strong.textContent);
   } finally { dom.window.close(); }
 });
+
+test('narrow cards wrap status, labels and actions without clipping at tiny widths', () => {
+  const source = readFileSync(new URL('../ha-encoding-fixer.js', import.meta.url), 'utf8');
+  const compact = source.split('@container family-encoding (width < 300px)')[1].split('@container family-encoding (width < 120px)')[0];
+  const tiny = source.split('@container family-encoding (width < 120px)')[1].split('`; }')[0];
+  assert.match(compact, /ha-card \* \{ min-width:0; overflow-wrap:anywhere;/);
+  assert.match(compact, /\.shield,\.status-dot,\.lock \{ white-space:normal; max-width:100%;/);
+  assert.match(compact, /\.target strong,\.target small \{[^}]*overflow-wrap:anywhere/);
+  assert.doesNotMatch(compact, /\.target strong,\.target small \{[^}]*text-overflow:ellipsis/);
+  assert.match(tiny, /\.panel \{ margin:2px; padding:4px;/);
+  assert.match(tiny, /\.integration-info \.info-close \{ position:static/);
+  assert.doesNotMatch(tiny, /display\s*:\s*none|font-size\s*:/);
+  assert.match(source, /:host button,:host select,[^\n]*min-height:44px !important;min-width:44px !important/);
+});

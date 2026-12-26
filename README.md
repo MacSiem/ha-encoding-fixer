@@ -415,7 +415,7 @@ that could later be applied. The optional `targets` field limits the scan
 that user must be an administrator; automations and scripts may call it.
 While the integration is not loaded, the action stays listed and answers that
 Encoding Fixer is not loaded.
-A call without a user (an automation or script) gets the same answer with file and line or entity ID but never file contents, and only the administrator who wrote the automation sees it.
+A call without a user (an automation or script) gets the same answer with file and line or entity ID but never file contents, Visibility depends on how the response is used and who can access automation traces or destinations; do not assume only the author can see it.
 
 With `response_variable` it returns:
 

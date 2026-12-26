@@ -1670,25 +1670,37 @@
         .panel { margin:12px;padding:18px 16px; }
         .findings { max-height:60vh; }
       }
-      /* Half-width dashboard card (grid columns 6 on a phone): whole words only, ellipsis + title as fallback. */
+      /* Narrow dashboard cards keep labels and actions visible. */
       @container family-encoding (width < 300px) {
         header { padding:14px 10px; } h1 { font-size:22px; } h2 { font-size:16px; }
+        ha-card * { min-width:0; overflow-wrap:anywhere; }
+        .shield,.status-dot,.lock { white-space:normal; max-width:100%; }
         header p { line-height:1.5; }
         .panel { margin:6px; padding:10px; }
         .sections { margin:8px 6px; gap:6px; }
         .section-title { gap:8px; }
-        button { padding:8px; font-size:13px; overflow-wrap:normal; word-break:normal; hyphens:manual; }
+        button { padding:8px; overflow-wrap:anywhere; word-break:normal; }
         .target,.finding,.confirm { padding:8px 10px; gap:8px; }
         .finding { grid-template-columns:minmax(0,1fr); }
         .finding-main strong { font-size:13px; }
         .effect { padding:8px; font-size:13px; overflow-wrap:break-word; }
         .target { flex-direction:column; align-items:flex-start; }
         .target span { max-width:100%; }
-        .target strong,.target small { max-width:100%; overflow-wrap:normal; word-break:normal; text-overflow:ellipsis; }
+        .target strong,.target small { max-width:100%; overflow-wrap:anywhere; word-break:normal; }
         .target strong { font-size:14px; }
         .notice,.notice.not-loaded,.integration-info { margin:8px 6px; padding:10px; }
         select { padding:0 6px; text-overflow:ellipsis; }
-        .permission { padding:20px 6px; } .permission h2 { font-size:15px; overflow-wrap:normal; word-break:normal; }
+        .permission { padding:20px 6px; } .permission h2 { font-size:15px; overflow-wrap:anywhere; word-break:normal; }
+      }
+      @container family-encoding (width < 120px) {
+        header { padding:8px 4px; }
+        .panel { margin:2px; padding:4px; }
+        .sections { margin:4px 2px; }
+        .target,.finding,.confirm { padding:4px; }
+        .empty,.loading,.permission { padding:8px 4px; }
+        .notice,.notice.not-loaded,.integration-info { margin:4px 2px; padding:4px; }
+        .integration-info .info-close { position:static; align-self:flex-end; }
+        .donate { padding:4px; }
       }
     `; }
   }
