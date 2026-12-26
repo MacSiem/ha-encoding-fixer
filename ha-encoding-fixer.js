@@ -1672,13 +1672,16 @@
       }
       /* Narrow dashboard cards keep labels and actions visible. */
       @container family-encoding (width < 300px) {
-        header { padding:14px 10px; } h1 { font-size:22px; } h2 { font-size:16px; }
+        header { padding:14px 6px; } h1 { font-size:22px; } h2 { font-size:15px; }
         ha-card * { min-width:0; overflow-wrap:anywhere; }
         .shield,.status-dot,.lock { display:inline-block; white-space:normal; max-width:100%; }
         header p { line-height:1.5; }
         .panel { margin:4px; padding:6px 4px; }
         .sections { margin:8px 6px; gap:6px; }
         .section-title { gap:8px; }
+        .empty,.loading { padding:8px 0; }
+        .donate { padding:8px 4px; }
+        .donate a { display:block; width:100%; overflow-wrap:anywhere; }
         :host button { padding:8px; overflow-wrap:anywhere; word-break:normal; }
         .target,.finding,.confirm { padding:6px 4px; gap:8px; }
         .finding { grid-template-columns:minmax(0,1fr); }
@@ -1697,6 +1700,7 @@
         .panel { margin:2px; padding:4px; }
         .sections { margin:4px 2px; }
         .target,.finding,.confirm { padding:4px; }
+        .confirm { flex-direction:column; align-items:flex-start; }
         .empty,.loading,.permission { padding:8px 4px; }
         .notice,.notice.not-loaded,.integration-info { margin:4px 2px; padding:4px; }
         .integration-info .info-close { position:static; align-self:flex-end; }
